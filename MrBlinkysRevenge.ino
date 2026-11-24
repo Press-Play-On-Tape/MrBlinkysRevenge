@@ -40,6 +40,7 @@ const uint8_t CORNER_Y[4] = { 1, 1, 19, 19 };
 
 
 uint8_t viewW = VIEW_W;   // current 3D view width: VIEW_W in play, full screen on the title
+uint16_t wallK = WALLK;   // wall projection scale: WALLK in play, smaller on the title so the scenery sits further back
 uint16_t zbuf[WIDTH];
 uint8_t fkey[WIDTH];
 uint8_t *sbuf;
@@ -362,7 +363,7 @@ void castWalls() {
 		zbuf[col] = perp;
 		fkey[col] = side ? (0x80 | (sY > 0 ? 0x40 : 0) | my) : ((sX > 0 ? 0x40 : 0) | mx);
 
-		uint16_t h = WALLK / perp;
+		uint16_t h = wallK / perp;
 		if (h > 200) {
 			h = 200;
 		}
@@ -393,7 +394,7 @@ void castWalls() {
 	for (uint8_t col = 1; col < viewW; col++) {
 		if (fkey[col] != fkey[col - 1]) {
 			uint8_t c = zbuf[col] < zbuf[col - 1] ? col : col - 1;
-			uint16_t h = WALLK / zbuf[c];
+			uint16_t h = wallK / zbuf[c];
 			if (h > 200) {
 				h = 200;
 			}
@@ -421,7 +422,7 @@ bool project(int16_t ox, int16_t oy, int16_t &sx, uint16_t &depth, int16_t &size
 	int16_t mid = viewW / 2;
 	sx = lat < 0 ? mid - (int16_t)q : mid + (int16_t)q;
 	depth = d;
-	size = WALLK / (uint16_t)d;
+	size = wallK / (uint16_t)d;
 	return true;
 }
 
@@ -686,13 +687,13 @@ void drawMap(int16_t sx0, int16_t sy0, uint8_t w, uint8_t h, int16_t ox, int16_t
 			int16_t cxx = (ox + 30) / 3 - 10, sxx = ox - cxx * 3;
 			uint8_t c = 0, edge = 0;
 			for (uint8_t i = 0; i < w; i++) {
-				if (cxx >= -MW && cxx < 2 * MW) {
+				if (cxx >= 0 && cxx < MW) {
 					if (i == 0 || sxx == 0) {
 						// entering a new cell: walls are drawn as outlines, lighting only
 						// the 3x3 pixels that face an open neighbour on this pixel row
 						// (bit0 = left column, bit1 = middle, bit2 = right)
 						int8_t x = cxx, y = cyy;
-						c = maze.at(x, y);                    // wraps for the side tunnel
+						c = maze.at(x, y);                    // no wrap: past the side edges stays blank
 						edge = 0;
 						if (c & C_WALL) {
 							bool L = maze.cellOpen(x - 1, y), R = maze.cellOpen(x + 1, y);
@@ -746,8 +747,7 @@ void drawMap(int16_t sx0, int16_t sy0, uint8_t w, uint8_t h, int16_t ox, int16_t
 	// ghosts
 	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
 		Ghost &g = ghosts[i];
-		// local map: place ghosts relative to the player so they show across the wrap
-		int16_t gwx = (w < MW * 3) ? px + Maze::wrapDX(g.x() - px) : g.x();
+		int16_t gwx = g.x();   // no wrap: a ghost across the side tunnel isn't shown on the near side
 		int16_t gx = (((int32_t)gwx * 3) >> 8) - ox;
 		int16_t gy = (((int32_t)g.y() * 3) >> 8) - oy;
 		if (g.fright) {
@@ -1072,6 +1072,7 @@ void loop() {
 	sbuf = arduboy.getBuffer();
 
 	viewW = gameState == GameState::Title ? WIDTH : VIEW_W;   // title: 3D across the whole screen
+	wallK = gameState == GameState::Title ? WALLK / 2 : WALLK;   // title: walls at half height
 
 	switch (gameState) {
 
@@ -1081,10 +1082,14 @@ void loop() {
 			
 		case GameState::Title:
 
-			pa = frame; // slow spin demo behind the title
+			// slow spin demo behind the title, from the junction at (4,13): every
+			// direction there looks down a corridor, so no long flat wall fills the view
+			px = 4 * 256 + 128;
+			py = 13 * 256 + 128;
+			pa = frame;
 			renderView();
-			Sprites::drawExternalMask(1, 14, Images::Banner, Images::Banner_Mask, 0, 0);
-			centerBox(55, arduboy.audio.enabled() ? F("A:GO  B:SND ON") : F("A:GO  B:SNDOFF"));
+			Sprites::drawExternalMask(0, 14, Images::Banner, Images::Banner_Mask, 0, 0);
+			Sprites::drawExternalMask(113, 54, Images::Sounds, Images::Sounds_Mask, !arduboy.audio.enabled(), !arduboy.audio.enabled());
 			if (arduboy.justPressed(A_BUTTON)) {
 				newGame();
 			}
