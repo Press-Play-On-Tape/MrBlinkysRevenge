@@ -8,7 +8,10 @@
 // Once saved (or with nothing to enter) A returns to the title.
 
 #define HS_GHOST_SIZE 64    // projected size handed to drawGhost: ~45px tall
-#define HS_TABLE_X    60
+#define HS_TABLE_X    70   // rows are 50px wide in Font4x6
+#define HS_TABLE_Y    35   // first row, just below the banner (which ends at y 34)
+#define HS_ROW_H      7
+#define HS_GHOST_Y    6    // drop the ghost's float so its hem dips to the bottom of the screen
 
 uint8_t editSlot = 255;     // row being edited, 255 = none
 uint8_t editPos;            // letter being edited, 0..2
@@ -80,6 +83,9 @@ void editInitials() {
 //
 void highScore() {
 
+	Sprites::drawExternalMask(0, 0, Images::Banner, Images::Banner_Mask, 0, 0);
+
+
 	if (editSlot != 255) {
 		editInitials();
 	}
@@ -96,26 +102,23 @@ void highScore() {
 		zbuf[x] = 0xFFFF;
 	}
 	int16_t sx = 27 + ((isin(frame * 2) * 4) >> 8);
-	drawGhost(0, sx, 0, HS_GHOST_SIZE);
+	drawGhost(0, sx, 0, HS_GHOST_SIZE, false, HS_GHOST_Y);
 
-	arduboy.setCursor(HS_TABLE_X - 1, 2);
-	arduboy.print(F("HI-SCORES"));
-	arduboy.drawFastHLine(HS_TABLE_X - 1, 11, 128 - HS_TABLE_X, WHITE);
-
+	// no heading: the banner fills the top, leaving room for just the 4 rows
 	for (uint8_t i = 0; i < NUM_HIGH; i++) {
-		int16_t y = 17 + i * 12;
-		arduboy.setCursor(HS_TABLE_X, y);
-		arduboy.print((char)('1' + i));
-		arduboy.print(' ');
+		int16_t y = HS_TABLE_Y + i * HS_ROW_H;
+		font4x6.setCursor(HS_TABLE_X, y);
+		font4x6.print((char)('1' + i));
+		font4x6.print(' ');
 		for (uint8_t k = 0; k < 3; k++) {
-			arduboy.print(highScores[i].initials[k]);
+			font4x6.print(highScores[i].initials[k]);
 		}
-		arduboy.print(' ');
+		font4x6.print(' ');
 		printNum(highScores[i].score, 5);
 
 		if (i == editSlot && (frame & 8)) {
-			// blinking underline under the letter being edited
-			arduboy.drawFastHLine(HS_TABLE_X + (2 + editPos) * 6, y + 8, 5, WHITE);
+			// blinking underline under the letter being edited ('1' + space = 8px in)
+			arduboy.drawFastHLine(HS_TABLE_X + 8 + editPos * 5, y + 7, 4, WHITE);
 		}
 	}
 

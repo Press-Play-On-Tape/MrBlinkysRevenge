@@ -17,9 +17,11 @@
 #include "src/Maze.h"
 #include "src/Ghost.h"
 #include "src/Tables.h"
+#include "src/fonts/Font4x6.h"
 
 Arduboy2Ext arduboy;
 BeepPin1 beep;
+Font4x6 font4x6;   // all text: A-Z a-z 0-9 ! . (anything else prints as a gap)
 
 // ---------------------------------------------------------------- constants
 #define VIEW_W     96         // width of the 3D view; the right 32px is the HUD
@@ -27,6 +29,7 @@ BeepPin1 beep;
 #define WALLK      (FOCAL * 256)
 #define NUM_GHOSTS 4
 #define SHOW_CPU   1        // show CPU load % in the HUD (set to 0 to hide)
+#define DEBUG_END_GAME 1    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
 
 
 #define EE_ADDR  (EEPROM_STORAGE_SPACE_START + 420)
@@ -168,7 +171,7 @@ void setup() {
 	}
 	else {
 		for (uint8_t i = 0; i < NUM_HIGH; i++) {
-			highScores[i] = { { '-', '-', '-' }, 0 };
+			highScores[i] = { { '.', '.', '.' }, 0 };   // Font4x6 has no '-'
 		}
 	}
 	loadLevel();
@@ -509,7 +512,7 @@ void visPixel(int16_t x, int16_t y, uint16_t depth, uint8_t color) {
 
 // Ghost: a floating bedsheet spook with a domed head, a rippling hem,
 // hollow black eyes and an "oooh" mouth. 'away' = seen from behind: no face.
-void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = false) {
+void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = false, int8_t yOff = 0) {
 	Ghost &g = ghosts[i];
 	int16_t r = size * 3 / 10;
 	if (r < 1) {
@@ -518,7 +521,7 @@ void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = 
 	if (r > 150) {
 		r = 150;
 	}
-	int16_t cy = 32 - r / 3 + ((isin(frame * 8 + i * 64) * (size >> 3)) >> 8);
+	int16_t cy = 32 + yOff - r / 3 + ((isin(frame * 8 + i * 64) * (size >> 3)) >> 8);
 	bool fright = g.fright;
 	bool flash = fright && powerTimer < 60 && (frame & 4);
 	int16_t amp = r / 5 + 1;
@@ -808,7 +811,7 @@ void printNum(uint16_t v, uint8_t digits) {
 		v /= 10;
 	}
 	buf[digits] = 0;
-	arduboy.print(buf);
+	font4x6.print(buf);
 }
 
 void drawHud() {
@@ -820,7 +823,7 @@ void drawHud() {
 	drawMap(98, 0, 30, 30, ox, oy);
 	arduboy.drawFastHLine(VIEW_W, 31, 128 - VIEW_W, WHITE);
 
-	arduboy.setCursor(98, 34);
+	font4x6.setCursor(98, 34);
 	printNum(score, 5);
 	for (uint8_t i = 0; i < lives && i < 4; i++) {
 		int16_t cx = 101 + i * 7, cy = 47;
@@ -828,12 +831,12 @@ void drawHud() {
 		arduboy.drawPixel(cx + 2, cy, BLACK); // little chomp
 		arduboy.drawPixel(cx + 1, cy, BLACK);
 	}
-	// arduboy.setCursor(98, 55);
-	// arduboy.print(F("L"));
-	// arduboy.print(level);
+	// font4x6.setCursor(98, 55);
+	// font4x6.print(F("L"));
+	// font4x6.print(level);
 	// #if SHOW_CPU
-	//   arduboy.setCursor(110, 55);
-	//   arduboy.print(arduboy.cpuLoad());
+	//   font4x6.setCursor(110, 55);
+	//   font4x6.print(arduboy.cpuLoad());
 	// #endif
 }
 
@@ -843,19 +846,25 @@ void renderView() {
 	drawGhosts();
 }
 
-void textBox(int16_t x, int16_t y, const __FlashStringHelper *s, uint8_t size = 1) {
-	uint8_t len = strlen_P((const char *)s);
-	uint8_t w = len * 6 * size - size, h = 7 * size;
-	arduboy.fillRect(x - 2, y - 2, w + 4, h + 4, BLACK);
-	arduboy.setTextSize(size);
-	arduboy.setCursor(x, y);
-	arduboy.print(s);
-	arduboy.setTextSize(1);
+// Width in pixels of a Font4x6 string: letters advance 5px, spaces 3px.
+uint8_t textWidth(const __FlashStringHelper *s) {
+	const char *p = (const char *)s;
+	uint8_t w = 0;
+	for (char c; (c = pgm_read_byte(p++));) {
+		w += c == ' ' ? 3 : 5;
+	}
+	return w ? w - 1 : 0;
 }
 
-void centerBox(int16_t y, const __FlashStringHelper *s, uint8_t size = 1) {
-	uint8_t len = strlen_P((const char *)s);
-	textBox((viewW - (len * 6 * size - size)) / 2, y, s, size);
+// Text on a black box (Font4x6 glyphs occupy y+1 .. y+6).
+void textBox(int16_t x, int16_t y, const __FlashStringHelper *s) {
+	arduboy.fillRect(x - 2, y - 1, textWidth(s) + 4, 10, BLACK);
+	font4x6.setCursor(x, y);
+	font4x6.print(s);
+}
+
+void centerBox(int16_t y, const __FlashStringHelper *s) {
+	textBox((viewW - textWidth(s)) / 2, y, s);
 }
 
 // ---------------------------------------------------------------- gameplay
@@ -1111,17 +1120,26 @@ void loop() {
 			renderView();
 			drawHud();
 			arduboy.fillRect(22, 18, 52, 22, BLACK);
-			arduboy.setCursor(level < 10 ? 30 : 27, 20);
-			arduboy.print(F("LEVEL "));
-			arduboy.print(level);
-			arduboy.setCursor(30, 31);
-			arduboy.print(F("READY!"));
+			font4x6.setCursor(level < 10 ? 32 : 30, 21);   // centred in the 96px view
+			font4x6.print(F("LEVEL "));
+			font4x6.print(level);
+			font4x6.setCursor(33, 30);
+			font4x6.print(F("READY!"));
 			if (!--stateTimer) {
 				gameState = GameState::Play;
 			}
 			break;
 
 		case GameState::Play:
+
+			#if DEBUG_END_GAME
+				if (arduboy.justPressed(B_BUTTON)) {
+					// as if all lives were lost: straight to the high score table
+					lives = 0;
+					enterHighScores();
+					break;
+				}
+			#endif
 
 			updatePlay();
 			renderView();
