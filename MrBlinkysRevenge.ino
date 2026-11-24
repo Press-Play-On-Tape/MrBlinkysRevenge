@@ -30,7 +30,7 @@ BeepPin1 beep;
 
 
 #define EE_ADDR  (EEPROM_STORAGE_SPACE_START + 420)
-#define EE_MAGIC 0x7C
+#define EE_MAGIC 0x7D   // bumped from 0x7C when the single hiscore became a table
 
 
 const uint8_t CORNER_X[4] = { 1, 17, 1, 17 };
@@ -54,7 +54,8 @@ int16_t cdx, cdy;        // camera direction (Q8)
 GameState gameState = GameState::SplashScreen;
 uint16_t stateTimer;
 uint16_t frame;
-uint16_t score, hiscore;
+uint16_t score;
+HighScore highScores[NUM_HIGH];   // best first; saved in EEPROM after EE_MAGIC
 uint8_t lives, level;
 
 uint8_t wallStyle;
@@ -72,6 +73,10 @@ uint8_t chooseDir(uint8_t i);
 
 // defined in MrBlinkysRevenge_SplashScreen.ino
 void splashScreen();
+
+// defined in MrBlinkysRevenge_HighScore.ino
+void enterHighScores();
+void highScore();
 
 
 void updateGhosts() {
@@ -147,14 +152,9 @@ void newGame() {
 	stateTimer = 60;
 }
 
-void saveHi() {
-
-	if (score > hiscore) {
-		hiscore = score;
-		EEPROM.update(EE_ADDR, EE_MAGIC);
-		EEPROM.put(EE_ADDR + 1, hiscore);
-	}
-
+void saveHighScores() {
+	EEPROM.update(EE_ADDR, EE_MAGIC);
+	EEPROM.put(EE_ADDR + 1, highScores);
 }
 
 void setup() {
@@ -164,10 +164,12 @@ void setup() {
 	arduboy.initRandomSeed();
 	beep.begin();
 	if (EEPROM.read(EE_ADDR) == EE_MAGIC) {
-		EEPROM.get(EE_ADDR + 1, hiscore);
+		EEPROM.get(EE_ADDR + 1, highScores);
 	}
 	else {
-		hiscore = 0;
+		for (uint8_t i = 0; i < NUM_HIGH; i++) {
+			highScores[i] = { { '-', '-', '-' }, 0 };
+		}
 	}
 	loadLevel();
 	resetPositions();
@@ -506,8 +508,8 @@ void visPixel(int16_t x, int16_t y, uint16_t depth, uint8_t color) {
 }
 
 // Ghost: a floating bedsheet spook with a domed head, a rippling hem,
-// hollow black eyes and an "oooh" mouth.
-void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size) {
+// hollow black eyes and an "oooh" mouth. 'away' = seen from behind: no face.
+void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = false) {
 	Ghost &g = ghosts[i];
 	int16_t r = size * 3 / 10;
 	if (r < 1) {
@@ -574,7 +576,7 @@ void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size) {
 		prevBot = bot;
 	}
 
-	if (r < 3) {
+	if (r < 3 || away) {
 		return;
 	}
 	int16_t er = r / 6;
@@ -649,7 +651,11 @@ void drawGhosts() {
 	}
 	for (uint8_t k = 0; k < n; k++) {
 		uint8_t i = order[k];
-		drawGhost(i, gsx[i], gd[i], gsz[i]);
+		// moving away from the player (its heading points along the line of sight)
+		Ghost &g = ghosts[i];
+		int16_t dx = Maze::wrapDX(g.x() - px), dy = g.y() - py;
+		bool away = DX[g.dir] * dx + DY[g.dir] * dy > 0;
+		drawGhost(i, gsx[i], gd[i], gsz[i], away);
 	}
 }
 
@@ -1071,7 +1077,7 @@ void loop() {
 	arduboy.clear();
 	sbuf = arduboy.getBuffer();
 
-	viewW = gameState == GameState::Title ? WIDTH : VIEW_W;   // title: 3D across the whole screen
+	viewW = (gameState == GameState::Title || gameState == GameState::HighScore) ? WIDTH : VIEW_W;   // title / high scores: full screen
 	wallK = gameState == GameState::Title ? WALLK / 2 : WALLK;   // title: walls at half height
 
 	switch (gameState) {
@@ -1138,7 +1144,6 @@ void loop() {
 			sfx(200 + stateTimer * 16, 1);
 			if (!--stateTimer) {
 				if (--lives == 0) {
-					saveHi();
 					gameState = GameState::Over;
 				}
 				else {
@@ -1175,11 +1180,13 @@ void loop() {
 			centerBox(18, F("GAME OVER"));
 			centerBox(36, F("PRESS A"));
 			if (arduboy.justPressed(A_BUTTON)) {
-				level = 1;
-				loadLevel();
-				resetPositions();
-				gameState = GameState::Title;
+				enterHighScores();
 			}
+			break;
+
+		case GameState::HighScore:
+
+			highScore();
 			break;
 
 	}
