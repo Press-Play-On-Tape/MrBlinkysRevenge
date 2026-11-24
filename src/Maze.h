@@ -12,6 +12,7 @@
 #define WORLD_W (MW * 256)
 
 #define C_MARK 16         // temporary: room already joined to the tree (genLevel)
+#define C_SEEN 32         // temporary: room reached by allJoined()
 
 const int8_t DX[4] = { 1, 0, -1, 0 };   // E S W N
 const int8_t DY[4] = { 0, 1, 0, -1 };
@@ -125,6 +126,70 @@ private:
 		return x >= 1 && x <= 9 && y >= 1 && y <= MH - 2 && (x & 1) && (y & 1) && !denArea(x, y);
 	}
 
+	// open exits from a left-half room (centre column: east mirrors west)
+	uint8_t roomExits(int8_t x, int8_t y) const {
+		uint8_t exits = 0;
+		for (uint8_t d = 0; d < 4; d++) {
+			int8_t wx = (x == 9 && d == 0) ? 8 : x + DX[d];
+			if (!(cells[y + DY[d]][wx] & C_WALL)) {
+				exits++;
+			}
+		}
+		return exits;
+	}
+
+	// can every left-half room still be reached from the player start?
+	// Rooms are numbered (y / 2) * 5 + x / 2, so 50 fit in a byte stack.
+	bool allJoined(uint8_t total) {
+		uint8_t stack[50], n = 0, reached = 1;
+		cells[15][9] |= C_SEEN;
+		stack[n++] = 7 * 5 + 4;
+		while (n) {
+			uint8_t i = stack[--n];
+			int8_t x = (i % 5) * 2 + 1, y = (i / 5) * 2 + 1;
+			for (uint8_t d = 0; d < 4; d++) {
+				if (x == 9 && d == 0) {
+					continue;
+				}
+				int8_t nx = x + 2 * DX[d], ny = y + 2 * DY[d];
+				if (!roomOK(nx, ny) || (cells[y + DY[d]][x + DX[d]] & C_WALL) || (cells[ny][nx] & C_SEEN)) {
+					continue;
+				}
+				cells[ny][nx] |= C_SEEN;
+				stack[n++] = (ny >> 1) * 5 + (nx >> 1);
+				reached++;
+			}
+		}
+		for (int8_t y = 1; y < MH - 1; y += 2) {
+			for (int8_t x = 1; x <= 9; x += 2) {
+				cells[y][x] &= ~C_SEEN;
+			}
+		}
+		return reached == total;
+	}
+
+	// Wall in 1 or 2 gaps (at (x0,y0) and (x1,y1)) if every room beside them
+	// keeps 2+ exits and the maze stays connected; otherwise leave them open.
+	bool tryClose(uint8_t total, int8_t x0, int8_t y0, int8_t x1, int8_t y1) {
+		cells[y0][x0] = C_WALL;
+		cells[y1][x1] = C_WALL;
+		bool ok = allJoined(total);
+		for (uint8_t k = 0; ok && k < 2; k++) {
+			int8_t x = k ? x1 : x0, y = k ? y1 : y0;
+			// a gap at odd x joins the rooms above and below it, at even x left and right
+			int8_t ax = (x & 1) ? x : x - 1, ay = (x & 1) ? y - 1 : y;
+			int8_t bx = (x & 1) ? x : x + 1, by = (x & 1) ? y + 1 : y;
+			if ((roomOK(ax, ay) && roomExits(ax, ay) < 2) || (roomOK(bx, by) && roomExits(bx, by) < 2)) {
+				ok = false;
+			}
+		}
+		if (!ok) {
+			cells[y0][x0] = 0;
+			cells[y1][x1] = 0;
+		}
+		return ok;
+	}
+
 	// ---- level 1: the hand-made maze
 	void loadClassic() {
 		for (uint8_t y = 0; y < MH; y++) {
@@ -148,7 +213,8 @@ private:
 	// ---- level 2+: generated mazes
 	// Rooms sit on odd coordinates with 1-cell walls between them. A random
 	// spanning tree is carved over the left half (x <= 9), dead ends are removed
-	// so every corridor loops, a few extra shortcuts are opened, then the half is
+	// so every corridor loops, a few extra shortcuts are opened, lone wall pillars
+	// are grown into L shapes, then the half is
 	// mirrored and the ghost den stamped in the middle. Seeded by the level number
 	// so each level always has the same layout.
 	void generate(uint8_t lv) {
@@ -190,13 +256,7 @@ private:
 				if (!roomOK(x, y)) {
 					continue;
 				}
-				uint8_t exits = 0;
-				for (uint8_t d = 0; d < 4; d++) {
-					int8_t wx = (x == 9 && d == 0) ? 8 : x + DX[d];   // centre column: east mirrors west
-					if (!(cells[y + DY[d]][wx] & C_WALL)) {
-						exits++;
-					}
-				}
+				uint8_t exits = roomExits(x, y);
 				uint8_t d0 = rnd(4);
 				for (uint8_t k = 0; exits < 2 && k < 4; k++) {   // try every direction, random start
 					uint8_t d = (d0 + k) & 3;
@@ -242,6 +302,40 @@ private:
 			if (cells[y][x] & C_WALL) {
 				cells[y][x] = 0;
 				extra--;
+			}
+		}
+
+		// 3b) grow lone wall pillars (all four gaps around them open) into L
+		// shapes by walling in two neighbouring gaps, or a single gap if that's
+		// all the maze can spare. Joined-up Ls make Z and longer runs.
+		for (int8_t py = 2; py < MH - 2; py += 2) {
+			for (int8_t px = 2; px <= 8; px += 2) {
+				if (denArea(px, py)) {
+					continue;
+				}
+				bool lone = true;
+				for (uint8_t d = 0; d < 4; d++) {
+					if (cells[py + DY[d]][px + DX[d]] & C_WALL) {
+						lone = false;
+					}
+				}
+				if (!lone) {
+					continue;
+				}
+				uint8_t d0 = rnd(4), k;
+				for (k = 0; k < 4; k++) {
+					uint8_t d = (d0 + k) & 3, e = (d + 1) & 3;
+					if (tryClose(total, px + DX[d], py + DY[d], px + DX[e], py + DY[e])) {
+						break;
+					}
+				}
+				for (uint8_t j = 0; k == 4 && j < 4; j++) {
+					uint8_t d = (d0 + j) & 3;
+					int8_t x = px + DX[d], y = py + DY[d];
+					if (tryClose(total, x, y, x, y)) {
+						break;
+					}
+				}
 			}
 		}
 

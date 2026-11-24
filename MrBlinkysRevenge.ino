@@ -28,8 +28,8 @@ Font4x6 font4x6;   // all text: A-Z a-z 0-9 ! . (anything else prints as a gap)
 #define FOCAL      72          // projection distance in pixels (~66 degree FOV)
 #define WALLK      (FOCAL * 256)
 #define NUM_GHOSTS 4
-#define SHOW_CPU   1        // show CPU load % in the HUD (set to 0 to hide)
-#define DEBUG_END_GAME 1    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
+#define DEBUG_CLEAR_LEVEL 1 // testing: hold A and press B during play to complete the level (set to 0 for release)
+#define DEBUG_END_GAME 0    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
 
 
 #define EE_ADDR  (EEPROM_STORAGE_SPACE_START + 420)
@@ -80,6 +80,7 @@ void splashScreen();
 // defined in MrBlinkysRevenge_HighScore.ino
 void enterHighScores();
 void highScore();
+bool highScoreBackdrop(int16_t x, int16_t y);
 
 
 void updateGhosts() {
@@ -113,7 +114,21 @@ void updateGhosts() {
 void resetPositions() {
 	px = 9 * 256 + 128;
 	py = 15 * 256 + 128;
-	pa = 128;  // facing west, down the long corridor
+	// face down the longest open corridor from the start cell (never a wall);
+	// ties go to west, then east, north, south. Direction d is angle d * 64.
+	const uint8_t PREF[4] = { 2, 0, 3, 1 };
+	uint8_t bestRun = 0;
+	pa = 128;
+	for (uint8_t k = 0; k < 4; k++) {
+		uint8_t d = PREF[k], run = 0;
+		while (run < MW && maze.cellOpen(9 + DX[d] * (run + 1), 15 + DY[d] * (run + 1))) {
+			run++;
+		}
+		if (run > bestRun) {
+			bestRun = run;
+			pa = d * 64;
+		}
+	}
 	uint16_t delay = 60 - (level > 5 ? 50 : level * 10);
 	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
 		Ghost &g = ghosts[i];
@@ -512,7 +527,9 @@ void visPixel(int16_t x, int16_t y, uint16_t depth, uint8_t color) {
 
 // Ghost: a floating bedsheet spook with a domed head, a rippling hem,
 // hollow black eyes and an "oooh" mouth. 'away' = seen from behind: no face.
-void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = false, int8_t yOff = 0) {
+// 'seeThrough' = eye holes show highScoreBackdrop() inside a 1px black rim.
+void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = false, int8_t yOff = 0,
+	bool seeThrough = false) {
 	Ghost &g = ghosts[i];
 	int16_t r = size * 3 / 10;
 	if (r < 1) {
@@ -606,6 +623,21 @@ void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = 
 			}
 			else {
 				arduboy.fillRect(ex - (s < 0 ? 1 : 0), ey - 1, 2, 3, BLACK); // 2x3
+			}
+		}
+		else if (seeThrough) {
+			// tall see-through eye holes: a black rim one pixel wider than the hole,
+			// then the backdrop restored inside it
+			int16_t ey2 = ey + er / 2 + 1, rr = er * er;
+			arduboy.fillCircle(ex, ey, er + 1, BLACK);
+			arduboy.fillCircle(ex, ey2, er + 1, BLACK);
+			for (int16_t y = ey - er; y <= ey2 + er; y++) {
+				for (int16_t x = ex - er; x <= ex + er; x++) {
+					int16_t dx = x - ex, d1 = y - ey, d2 = y - ey2;
+					if (dx * dx + d1 * d1 <= rr || dx * dx + d2 * d2 <= rr) {
+						arduboy.drawPixel(x, y, highScoreBackdrop(x, y) ? WHITE : BLACK);
+					}
+				}
 			}
 		}
 		else {
@@ -815,6 +847,7 @@ void printNum(uint16_t v, uint8_t digits) {
 }
 
 void drawHud() {
+
 	arduboy.fillRect(VIEW_W - 1, 0, 129 - VIEW_W, 64, BLACK);   // incl. a black gap column before the divider
 	arduboy.drawFastVLine(VIEW_W, 0, 64, WHITE);
 	// local map: 30x30 px window = 10x10 cells around the player
@@ -823,21 +856,20 @@ void drawHud() {
 	drawMap(98, 0, 30, 30, ox, oy);
 	arduboy.drawFastHLine(VIEW_W, 31, 128 - VIEW_W, WHITE);
 
-	font4x6.setCursor(98, 34);
+	font4x6.setCursor(100, 34);   // 25px wide: centred in the 98..127 HUD
 	printNum(score, 5);
-	for (uint8_t i = 0; i < lives && i < 4; i++) {
-		int16_t cx = 101 + i * 7, cy = 47;
+	// lives: 5px icons 7px apart, centred under the score however many are left.
+	// The score covers x 100..123 (centre 111.5, worked in half pixels as 223);
+	// an odd number of icons has a whole-pixel centre, so it sits at 111.
+	uint8_t n = lives < 4 ? lives : 4;
+	int16_t cx0 = (223 - (n - 1) * 7) / 2;
+	for (uint8_t i = 0; i < n; i++) {
+		int16_t cx = cx0 + i * 7, cy = 47;
 		arduboy.fillCircle(cx, cy, 2, WHITE);
 		arduboy.drawPixel(cx + 2, cy, BLACK); // little chomp
 		arduboy.drawPixel(cx + 1, cy, BLACK);
 	}
-	// font4x6.setCursor(98, 55);
-	// font4x6.print(F("L"));
-	// font4x6.print(level);
-	// #if SHOW_CPU
-	//   font4x6.setCursor(110, 55);
-	//   font4x6.print(arduboy.cpuLoad());
-	// #endif
+
 }
 
 void renderView() {
@@ -856,9 +888,11 @@ uint8_t textWidth(const __FlashStringHelper *s) {
 	return w ? w - 1 : 0;
 }
 
-// Text on a black box (Font4x6 glyphs occupy y+1 .. y+6).
+// Text on a black box with BOX_PAD clear pixels on every side
+// (Font4x6 glyphs occupy y+1 .. y+6).
+#define BOX_PAD 3
 void textBox(int16_t x, int16_t y, const __FlashStringHelper *s) {
-	arduboy.fillRect(x - 2, y - 1, textWidth(s) + 4, 10, BLACK);
+	arduboy.fillRect(x - BOX_PAD, y + 1 - BOX_PAD, textWidth(s) + 2 * BOX_PAD, 6 + 2 * BOX_PAD, BLACK);
 	font4x6.setCursor(x, y);
 	font4x6.print(s);
 }
@@ -1132,6 +1166,20 @@ void loop() {
 
 		case GameState::Play:
 
+			#if DEBUG_CLEAR_LEVEL
+				if (arduboy.pressed(A_BUTTON) && arduboy.justPressed(B_BUTTON)) {
+					// eat every pellet and power orb, then clear the level as updatePlay() would
+					for (uint8_t y = 0; y < MH; y++) {
+						for (uint8_t x = 0; x < MW; x++) {
+							maze.cells[y][x] &= ~(C_PEL | C_POW);
+						}
+					}
+					maze.pelletsLeft = 0;
+					gameState = GameState::Clear;
+					stateTimer = 75;
+					break;
+				}
+			#endif
 			#if DEBUG_END_GAME
 				if (arduboy.justPressed(B_BUTTON)) {
 					// as if all lives were lost: straight to the high score table
@@ -1156,9 +1204,7 @@ void loop() {
 			pa += 9; // spin out
 			renderView();
 			drawHud();
-			if (frame & 2) {
-				centerBox(28, F("CAUGHT!"));
-			}
+			centerBox(28, F("CAUGHT!"));   // steady while the view spins (blinking it every 2 frames just flickered)
 			sfx(200 + stateTimer * 16, 1);
 			if (!--stateTimer) {
 				if (--lives == 0) {

@@ -24,7 +24,7 @@ enum {
 #define PELLET_FRAMES 8   // diameters 1..8, 8x8 frames
 #define POWER_FRAMES 8    // diameters 2..16 step 2, 16x16 frames
 
-#define NUM_HIGH 4        // entries in the high score table
+#define NUM_HIGH 3        // entries in the high score table
 
 struct HighScore {
 	char initials[3];

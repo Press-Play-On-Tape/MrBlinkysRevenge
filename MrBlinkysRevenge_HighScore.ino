@@ -8,14 +8,15 @@
 // Once saved (or with nothing to enter) A returns to the title.
 
 #define HS_GHOST_SIZE 64    // projected size handed to drawGhost: ~45px tall
-#define HS_TABLE_X    70   // rows are 50px wide in Font4x6
-#define HS_TABLE_Y    35   // first row, just below the banner (which ends at y 34)
-#define HS_ROW_H      7
+#define HS_BANNER_Y   -1   // banner position (it's 40px tall)
+#define HS_TABLE_X    85   // rows are 42px wide in Font4x6: right-aligned with a 1px margin
+#define HS_TABLE_Y    37   // first row, just below the banner (its art ends at y 33)
+#define HS_ROW_H      9
 #define HS_GHOST_Y    6    // drop the ghost's float so its hem dips to the bottom of the screen
+#define HS_GHOST_SWAY 20   // left / right float, pixels either side
 
 uint8_t editSlot = 255;     // row being edited, 255 = none
 uint8_t editPos;            // letter being edited, 0..2
-char lastInitials[3] = { 'A', 'A', 'A' };   // offered again on the next entry
 
 
 // ----------------------------------------------------------------------------
@@ -32,7 +33,7 @@ void enterHighScores() {
 			for (uint8_t j = NUM_HIGH - 1; j > i; j--) {
 				highScores[j] = highScores[j - 1];
 			}
-			memcpy(highScores[i].initials, lastInitials, 3);
+			memset(highScores[i].initials, 'A', 3);   // fresh entry: start from AAA
 			highScores[i].score = score;
 			editSlot = i;
 			editPos = 0;
@@ -68,7 +69,6 @@ void editInitials() {
 			editPos++;
 		}
 		else if (arduboy.justPressed(A_BUTTON)) {
-			memcpy(lastInitials, highScores[editSlot].initials, 3);
 			saveHighScores();
 			editSlot = 255;
 			sfx(1400, 5);
@@ -79,11 +79,29 @@ void editInitials() {
 
 
 // ----------------------------------------------------------------------------
+//  What's behind the ghost at (x, y): the banner, drawn masked at (0, HS_BANNER_Y) onto a
+//  cleared screen, so a pixel is lit where both the image and its mask are.
+//  The ghost's see-through eyes copy these pixels back.
+//
+bool highScoreBackdrop(int16_t x, int16_t y) {
+
+	y -= HS_BANNER_Y;
+	if (x < 0 || x >= 128 || y < 0 || y >= 40) {
+		return false;
+	}
+	uint16_t o = (y >> 3) * 128 + x;
+	uint8_t bit = 1 << (y & 7);
+	return pgm_read_byte(&Images::Banner[2 + o]) & pgm_read_byte(&Images::Banner_Mask[o]) & bit;   // Banner has a 2-byte size header, the mask doesn't
+
+}
+
+
+// ----------------------------------------------------------------------------
 //  Update and draw the screen.
 //
 void highScore() {
 
-	Sprites::drawExternalMask(0, 0, Images::Banner, Images::Banner_Mask, 0, 0);
+	Sprites::drawExternalMask(0, HS_BANNER_Y, Images::Banner, Images::Banner_Mask, 0, 0);
 
 
 	if (editSlot != 255) {
@@ -101,15 +119,13 @@ void highScore() {
 	for (uint8_t x = 0; x < WIDTH; x++) {
 		zbuf[x] = 0xFFFF;
 	}
-	int16_t sx = 27 + ((isin(frame * 2) * 4) >> 8);
-	drawGhost(0, sx, 0, HS_GHOST_SIZE, false, HS_GHOST_Y);
+	int16_t sx = 40 + ((isin(frame * 2) * HS_GHOST_SWAY) >> 8);
+	drawGhost(0, sx, 0, HS_GHOST_SIZE, false, HS_GHOST_Y, true);
 
-	// no heading: the banner fills the top, leaving room for just the 4 rows
+	// no heading: the banner fills the top, leaving room for just the rows
 	for (uint8_t i = 0; i < NUM_HIGH; i++) {
 		int16_t y = HS_TABLE_Y + i * HS_ROW_H;
 		font4x6.setCursor(HS_TABLE_X, y);
-		font4x6.print((char)('1' + i));
-		font4x6.print(' ');
 		for (uint8_t k = 0; k < 3; k++) {
 			font4x6.print(highScores[i].initials[k]);
 		}
@@ -117,8 +133,8 @@ void highScore() {
 		printNum(highScores[i].score, 5);
 
 		if (i == editSlot && (frame & 8)) {
-			// blinking underline under the letter being edited ('1' + space = 8px in)
-			arduboy.drawFastHLine(HS_TABLE_X + 8 + editPos * 5, y + 7, 4, WHITE);
+			// blinking underline under the letter being edited
+			arduboy.drawFastHLine(HS_TABLE_X + editPos * 5, y + 8, 4, WHITE);
 		}
 	}
 
