@@ -119,7 +119,7 @@ void highScore() {
 	for (uint8_t x = 0; x < WIDTH; x++) {
 		zbuf[x] = 0xFFFF;
 	}
-	int16_t sx = 40 + ((isin(frame * 2) * HS_GHOST_SWAY) >> 8);
+	int16_t sx = 40 + ((isin(arduboy.frameCount * 2) * HS_GHOST_SWAY) >> 8);
 	drawGhost(0, sx, 0, HS_GHOST_SIZE, false, HS_GHOST_Y, true);
 
 	// no heading: the banner fills the top, leaving room for just the rows
@@ -132,7 +132,7 @@ void highScore() {
 		font4x6.print(' ');
 		printNum(highScores[i].score, 5);
 
-		if (i == editSlot && (frame & 8)) {
+		if (i == editSlot && (arduboy.frameCount & 8)) {
 			// blinking underline under the letter being edited
 			arduboy.drawFastHLine(HS_TABLE_X + editPos * 5, y + 8, 4, WHITE);
 		}

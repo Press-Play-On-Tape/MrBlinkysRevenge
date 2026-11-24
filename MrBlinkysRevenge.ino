@@ -1,40 +1,16 @@
-// MR BLINKY'S REVENGE - a first-person 3D maze chomper for Arduboy
-//
-// Wander the tunnels in first person, gobble every pellet and keep away from
-// the ghosts. Grab a power orb and, for a short while, you can chomp them.
-//
-// Controls
-//   UP / DOWN      move forward / back
-//   LEFT / RIGHT   turn
-//   A + LEFT/RIGHT strafe
-//   B (hold)       show the full maze map
-//   Title screen:  A = start, B = sound on/off
-
 #include "src/utils/Arduboy2Ext.h"
 #include <EEPROM.h>
 #include "src/Enums.h"
 #include "src/Images.h"
 #include "src/Maze.h"
 #include "src/Ghost.h"
+#include "src/Player.h"
 #include "src/Tables.h"
 #include "src/fonts/Font4x6.h"
 
 Arduboy2Ext arduboy;
 BeepPin1 beep;
 Font4x6 font4x6;   // all text: A-Z a-z 0-9 ! . (anything else prints as a gap)
-
-// ---------------------------------------------------------------- constants
-#define VIEW_W     96         // width of the 3D view; the right 32px is the HUD
-#define FOCAL      72          // projection distance in pixels (~66 degree FOV)
-#define WALLK      (FOCAL * 256)
-#define NUM_GHOSTS 4
-#define DEBUG_CLEAR_LEVEL 1 // testing: hold A and press B during play to complete the level (set to 0 for release)
-#define DEBUG_END_GAME 0    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
-
-
-#define EE_ADDR  (EEPROM_STORAGE_SPACE_START + 420)
-#define EE_MAGIC 0x7D   // bumped from 0x7C when the single hiscore became a table
-
 
 const uint8_t CORNER_X[4] = { 1, 17, 1, 17 };
 const uint8_t CORNER_Y[4] = { 1, 1, 19, 19 };
@@ -50,15 +26,13 @@ uint8_t *sbuf;
 
 Ghost ghosts[NUM_GHOSTS];
 
-int16_t px, py;          // player position, 8.8 fixed point cells
-uint8_t pa;              // player angle, 256 = full turn
+Player player;
 int16_t cdx, cdy;        // camera direction (Q8)
 
 GameState gameState = GameState::SplashScreen;
 uint16_t stateTimer;
-uint16_t frame;
 uint16_t score;
-HighScore highScores[NUM_HIGH];   // best first; saved in EEPROM after EE_MAGIC
+HighScore highScores[NUM_HIGH];   // best first; saved in EEPROM after Constants::EEPROM_Magic
 uint8_t lives, level;
 
 uint8_t wallStyle;
@@ -68,57 +42,43 @@ uint8_t chain;
 uint16_t modeTimer;
 bool scatter;
 
-// defined in MrBlinkysRevenge_Utils.ino
-int16_t isin(uint8_t a);
-int16_t icos(uint8_t a);
-void sfx(uint16_t hz, uint8_t dur);
-uint8_t chooseDir(uint8_t i);
 
-// defined in MrBlinkysRevenge_SplashScreen.ino
-void splashScreen();
-
-// defined in MrBlinkysRevenge_HighScore.ino
-void enterHighScores();
-void highScore();
-bool highScoreBackdrop(int16_t x, int16_t y);
-
-
-void updateGhosts() {
-	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
-		Ghost &g = ghosts[i];
-		if (g.state == G_WAIT) {
-			if (g.timer) {
-				g.timer--;
-			}
-			else {
-				g.state = G_LEAVE;
-				g.prog = 0;
-				g.dir = chooseDir(i);
-			}
-			continue;
-		}
-		g.prog += g.speed(level);
-		while (g.prog >= 256) {
-			g.prog -= 256;
-			g.cx = Maze::wrapCX(g.cx + DX[g.dir]);
-			g.cy += DY[g.dir];
-			if (g.state == G_LEAVE && g.cy <= 7) {
-				g.state = G_ACTIVE;
-			}
-			g.dir = chooseDir(i);
-		}
-	}
-}
+// void updateGhosts() {
+// 	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
+// 		Ghost &g = ghosts[i];
+// 		if (g.state == G_WAIT) {
+// 			if (g.timer) {
+// 				g.timer--;
+// 			}
+// 			else {
+// 				g.state = G_LEAVE;
+// 				g.prog = 0;
+// 				g.dir = chooseDir(i);
+// 			}
+// 			continue;
+// 		}
+// 		g.prog += g.speed(level);
+// 		while (g.prog >= 256) {
+// 			g.prog -= 256;
+// 			g.cx = Maze::wrapCX(g.cx + DX[g.dir]);
+// 			g.cy += DY[g.dir];
+// 			if (g.state == G_LEAVE && g.cy <= 7) {
+// 				g.state = G_ACTIVE;
+// 			}
+// 			g.dir = chooseDir(i);
+// 		}
+// 	}
+// }
 
 // ---------------------------------------------------------------- setup
 void resetPositions() {
-	px = 9 * 256 + 128;
-	py = 15 * 256 + 128;
+	player.x = 9 * 256 + 128;
+	player.y = 15 * 256 + 128;
 	// face down the longest open corridor from the start cell (never a wall);
 	// ties go to west, then east, north, south. Direction d is angle d * 64.
 	const uint8_t PREF[4] = { 2, 0, 3, 1 };
 	uint8_t bestRun = 0;
-	pa = 128;
+	player.angle = 128;
 	for (uint8_t k = 0; k < 4; k++) {
 		uint8_t d = PREF[k], run = 0;
 		while (run < MW && maze.cellOpen(9 + DX[d] * (run + 1), 15 + DY[d] * (run + 1))) {
@@ -126,7 +86,7 @@ void resetPositions() {
 		}
 		if (run > bestRun) {
 			bestRun = run;
-			pa = d * 64;
+			player.angle = d * 64;
 		}
 	}
 	uint16_t delay = 60 - (level > 5 ? 50 : level * 10);
@@ -162,7 +122,11 @@ void loadLevel() {
 
 void newGame() {
 	score = 0;
-	lives = 3;
+	#if DEBUG_ONE_LIFE
+		lives = 1;
+	#else
+		lives = 3;
+	#endif
 	level = 1;
 	loadLevel();
 	resetPositions();
@@ -171,8 +135,10 @@ void newGame() {
 }
 
 void saveHighScores() {
-	EEPROM.update(EE_ADDR, EE_MAGIC);
-	EEPROM.put(EE_ADDR + 1, highScores);
+
+	EEPROM.update(Constants::EEPROM_Address, Constants::EEPROM_Magic);
+	EEPROM.put(Constants::EEPROM_Address + 1, highScores);
+
 }
 
 void setup() {
@@ -181,14 +147,16 @@ void setup() {
 	arduboy.setFrameRate(30);
 	arduboy.initRandomSeed();
 	beep.begin();
-	if (EEPROM.read(EE_ADDR) == EE_MAGIC) {
-		EEPROM.get(EE_ADDR + 1, highScores);
+
+	if (EEPROM.read(Constants::EEPROM_Address) == Constants::EEPROM_Magic) {
+		EEPROM.get(Constants::EEPROM_Address + 1, highScores);
 	}
 	else {
 		for (uint8_t i = 0; i < NUM_HIGH; i++) {
 			highScores[i] = { { '.', '.', '.' }, 0 };   // Font4x6 has no '-'
 		}
 	}
+
 	loadLevel();
 	resetPositions();
 
@@ -315,12 +283,12 @@ void rockCol(uint8_t col, int16_t y0, int16_t y1, uint16_t h, uint8_t u,
 }
 
 void castWalls() {
-	cdx = icos(pa);
-	cdy = isin(pa);
+	cdx = icos(player.angle);
+	cdy = isin(player.angle);
 	int16_t plX = (int16_t)((-(int32_t)cdy * 169) >> 8);
 	int16_t plY = (int16_t)(((int32_t)cdx * 169) >> 8);
-	int8_t mx0 = px >> 8, my0 = py >> 8;
-	uint8_t fx = px & 255, fy = py & 255;
+	int8_t mx0 = player.x >> 8, my0 = player.y >> 8;
+	uint8_t fx = player.x & 255, fy = player.y & 255;
 
 	// ray dir = dir + plane * (2*col - (viewW-1)) / 96, stepped incrementally in Q8.
 	// The per-column step is fixed (matches FOCAL), so a wider view just sees more.
@@ -398,8 +366,8 @@ void castWalls() {
 		}
 		else {
 			// where along the wall face the ray hit (0..255 across one cell)
-			uint8_t u = side == 0 ? (uint8_t)(py + (((int32_t)perp * rY) >> 8))
-								  : (uint8_t)(px + (((int32_t)perp * rX) >> 8));
+			uint8_t u = side == 0 ? (uint8_t)(player.y + (((int32_t)perp * rY) >> 8))
+								  : (uint8_t)(player.x + (((int32_t)perp * rX) >> 8));
 			if (wallStyle == STYLE_BRICK) {
 				brickCol(col, y0, y1, h, u, perp, pat, lv >= 8);
 			}
@@ -428,7 +396,7 @@ void castWalls() {
 
 // Project a world point into the view. Returns false if behind / too far.
 bool project(int16_t ox, int16_t oy, int16_t &sx, uint16_t &depth, int16_t &size) {
-	int16_t dx = Maze::wrapDX(ox - px), dy = oy - py;
+	int16_t dx = Maze::wrapDX(ox - player.x), dy = oy - player.y;
 	int32_t d = ((int32_t)dx * cdx + (int32_t)dy * cdy) >> 8;
 	if (d < 40 || d > 9 * 256) {
 		return false;
@@ -447,7 +415,7 @@ bool project(int16_t ox, int16_t oy, int16_t &sx, uint16_t &depth, int16_t &size
 }
 
 void drawPellets() {
-	int8_t pcx = px >> 8, pcy = py >> 8;
+	int8_t pcx = player.x >> 8, pcy = player.y >> 8;
 	// walk cells far-to-near so nearer pellets' masks overlap farther ones
 	int8_t stepX = cdx > 0 ? -1 : 1, stepY = cdy > 0 ? -1 : 1;
 	for (int8_t j = -5; j <= 5; j++) {
@@ -473,7 +441,7 @@ void drawPellets() {
 			// pick the sprite frame whose diameter best matches the distance
 			if (c & C_POW) {
 				int16_t f = size / 9 - 1;                 // diameter ~ size*2/9, frames step by 2px
-				if (frame & 8) {
+				if (arduboy.frameCount & 8) {
 					f++; // pulse
 				}
 				if (f < 0) {
@@ -538,9 +506,9 @@ void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = 
 	if (r > 150) {
 		r = 150;
 	}
-	int16_t cy = 32 + yOff - r / 3 + ((isin(frame * 8 + i * 64) * (size >> 3)) >> 8);
+	int16_t cy = 32 + yOff - r / 3 + ((isin(arduboy.frameCount * 8 + i * 64) * (size >> 3)) >> 8);
 	bool fright = g.fright;
-	bool flash = fright && powerTimer < 60 && (frame & 4);
+	bool flash = fright && powerTimer < 60 && (arduboy.frameCount & 4);
 	int16_t amp = r / 5 + 1;
 	int16_t hemBase = cy + r;
 	int16_t prevBot = -1;
@@ -555,7 +523,7 @@ void drawGhost(uint8_t i, int16_t sx, uint16_t depth, int16_t size, bool away = 
 	}
 	// rippling hem: three scallops across the width, drifting over time
 	int32_t angStep = 98304L / r;       // (384 / r) in Q8
-	int32_t angAcc = c0 * angStep + ((int32_t)((frame << 3) + i * 40) << 8);
+	int32_t angAcc = c0 * angStep + ((int32_t)((arduboy.frameCount << 3) + i * 40) << 8);
 
 	for (int16_t c = c0; c <= r; c++, angAcc += angStep) {
 		int16_t x = sx + c;
@@ -688,7 +656,7 @@ void drawGhosts() {
 		uint8_t i = order[k];
 		// moving away from the player (its heading points along the line of sight)
 		Ghost &g = ghosts[i];
-		int16_t dx = Maze::wrapDX(g.x() - px), dy = g.y() - py;
+		int16_t dx = Maze::wrapDX(g.x() - player.x), dy = g.y() - player.y;
 		bool away = DX[g.dir] * dx + DY[g.dir] * dy > 0;
 		drawGhost(i, gsx[i], gd[i], gsz[i], away);
 	}
@@ -719,7 +687,7 @@ const uint8_t ARROW[8][3] PROGMEM = {
 };
 
 void drawMap(int16_t sx0, int16_t sy0, uint8_t w, uint8_t h, int16_t ox, int16_t oy) {
-	bool blink = frame & 8;
+	bool blink = arduboy.frameCount & 8;
 	int16_t cyy = (oy + 30) / 3 - 10, syy = oy - cyy * 3;   // floor div / mod for negatives
 	for (uint8_t j = 0; j < h; j++) {
 		uint8_t *row = sbuf + ((sy0 + j) >> 3) * 128 + sx0;
@@ -809,9 +777,9 @@ void drawMap(int16_t sx0, int16_t sy0, uint8_t w, uint8_t h, int16_t ox, int16_t
 
 	// player: an arrow pointing the way you're facing, with a 1px black border
 	// following its shape so it stays readable over wall outlines and pellets
-	int16_t mx = (((int32_t)px * 3) >> 8) - ox;
-	int16_t my = (((int32_t)py * 3) >> 8) - oy;
-	const uint8_t *arrow = ARROW[(uint8_t)(pa + 16) >> 5];
+	int16_t mx = (((int32_t)player.x * 3) >> 8) - ox;
+	int16_t my = (((int32_t)player.y * 3) >> 8) - oy;
+	const uint8_t *arrow = ARROW[(uint8_t)(player.angle + 16) >> 5];
 	const int8_t BORDER = 1;
 	for (int8_t r = 0; r < 3; r++) {                      // border: clear around each arrow pixel
 		uint8_t bits = pgm_read_byte(&arrow[r]);
@@ -851,8 +819,8 @@ void drawHud() {
 	arduboy.fillRect(VIEW_W - 1, 0, 129 - VIEW_W, 64, BLACK);   // incl. a black gap column before the divider
 	arduboy.drawFastVLine(VIEW_W, 0, 64, WHITE);
 	// local map: 30x30 px window = 10x10 cells around the player
-	int16_t ox = (((int32_t)px * 3) >> 8) - 15;
-	int16_t oy = (((int32_t)py * 3) >> 8) - 15;
+	int16_t ox = (((int32_t)player.x * 3) >> 8) - 15;
+	int16_t oy = (((int32_t)player.y * 3) >> 8) - 15;
 	drawMap(98, 0, 30, 30, ox, oy);
 	arduboy.drawFastHLine(VIEW_W, 31, 128 - VIEW_W, WHITE);
 
@@ -878,28 +846,6 @@ void renderView() {
 	drawGhosts();
 }
 
-// Width in pixels of a Font4x6 string: letters advance 5px, spaces 3px.
-uint8_t textWidth(const __FlashStringHelper *s) {
-	const char *p = (const char *)s;
-	uint8_t w = 0;
-	for (char c; (c = pgm_read_byte(p++));) {
-		w += c == ' ' ? 3 : 5;
-	}
-	return w ? w - 1 : 0;
-}
-
-// Text on a black box with BOX_PAD clear pixels on every side
-// (Font4x6 glyphs occupy y+1 .. y+6).
-#define BOX_PAD 3
-void textBox(int16_t x, int16_t y, const __FlashStringHelper *s) {
-	arduboy.fillRect(x - BOX_PAD, y + 1 - BOX_PAD, textWidth(s) + 2 * BOX_PAD, 6 + 2 * BOX_PAD, BLACK);
-	font4x6.setCursor(x, y);
-	font4x6.print(s);
-}
-
-void centerBox(int16_t y, const __FlashStringHelper *s) {
-	textBox((viewW - textWidth(s)) / 2, y, s);
-}
 
 // ---------------------------------------------------------------- gameplay
 // The player's collision box is almost the full corridor width (a cell is
@@ -917,7 +863,7 @@ bool blocked(int16_t x, int16_t y) {
 // toward the cell centre so we line up with the side passage.
 // 'along' is the coordinate being blocked, 'across' the one we nudge.
 void cornerAssist(int16_t &across, int8_t dirX, int8_t dirY, int16_t amount) {
-	int8_t cx = px >> 8, cy = py >> 8;
+	int8_t cx = player.x >> 8, cy = player.y >> 8;
 	if (!maze.cellOpen(cx + dirX, cy + dirY)) {
 		return;
 	}
@@ -931,7 +877,7 @@ void cornerAssist(int16_t &across, int8_t dirX, int8_t dirY, int16_t amount) {
 	}
 	int16_t old = across;
 	across += d;
-	if (blocked(px, py)) {
+	if (blocked(player.x, player.y)) {
 		across = old;
 	}
 }
@@ -943,33 +889,33 @@ void moveAxis(bool isX, int16_t m, bool assist) {
 	if (!m) {
 		return;
 	}
-	int16_t &p = isX ? px : py;
+	int16_t &p = isX ? player.x : player.y;
 	int8_t s = m > 0 ? 1 : -1;
-	if (!blocked(px + (isX ? m : 0), py + (isX ? 0 : m))) {
+	if (!blocked(player.x + (isX ? m : 0), player.y + (isX ? 0 : m))) {
 		p += m;
 		return;
 	}
 	if (assist) {
-		cornerAssist(isX ? py : px, isX ? s : 0, isX ? 0 : s, m);
-		if (!blocked(px + (isX ? m : 0), py + (isX ? 0 : m))) {
+		cornerAssist(isX ? player.y : player.x, isX ? s : 0, isX ? 0 : s, m);
+		if (!blocked(player.x + (isX ? m : 0), player.y + (isX ? 0 : m))) {
 			p += m;
 			return;
 		}
 	}
-	while (m != 0 && blocked(px + (isX ? m : 0), py + (isX ? 0 : m))) {
+	while (m != 0 && blocked(player.x + (isX ? m : 0), player.y + (isX ? 0 : m))) {
 		m -= s;
 	}
 	p += m;
 }
 
-void wrapPlayer() {
-	if (px < 0) {
-		px += WORLD_W;
-	}
-	else if (px >= WORLD_W) {
-		px -= WORLD_W;
-	}
-}
+// void wrapPlayer() {
+// 	if (player.x < 0) {
+// 		player.x += WORLD_W;
+// 	}
+// 	else if (player.x >= WORLD_W) {
+// 		player.x -= WORLD_W;
+// 	}
+// }
 
 void tryMove(int16_t mx, int16_t my) {
 	// Move along the axis we're mostly heading first (with cornering assist),
@@ -982,20 +928,23 @@ void tryMove(int16_t mx, int16_t my) {
 		moveAxis(false, my, true);
 		moveAxis(true, mx, false);
 	}
-	wrapPlayer();
+
+	// Test to see if the word has wrapped (ie we have moved X from one side to another) ..
+	player.wrap();
+
 }
 
 void updatePlayer() {
 	const int16_t SPD = 22;
 	bool strafe = arduboy.pressed(A_BUTTON);
-	int16_t fx = (icos(pa) * SPD) >> 8, fy = (isin(pa) * SPD) >> 8;
+	int16_t fx = (icos(player.angle) * SPD) >> 8, fy = (isin(player.angle) * SPD) >> 8;
 
 	if (arduboy.pressed(LEFT_BUTTON)) {
 		if (strafe) {
 			tryMove(fy, -fx);
 		}
 		else {
-			pa -= 5;
+			player.angle -= 5;
 		}
 	}
 	if (arduboy.pressed(RIGHT_BUTTON)) {
@@ -1003,7 +952,7 @@ void updatePlayer() {
 			tryMove(-fy, fx);
 		}
 		else {
-			pa += 5;
+			player.angle += 5;
 		}
 	}
 	if (arduboy.pressed(UP_BUTTON)) {
@@ -1013,7 +962,7 @@ void updatePlayer() {
 		tryMove(-fx / 2, -fy / 2);
 	}
 
-	uint8_t cx = px >> 8, cy = py >> 8;
+	uint8_t cx = player.x >> 8, cy = player.y >> 8;
 	uint8_t &c = maze.cells[cy][cx];
 	if (c & C_PEL) {
 		c &= ~C_PEL;
@@ -1042,10 +991,14 @@ void updatePlayer() {
 }
 
 void checkCollisions() {
+
 	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
+	
 		Ghost &g = ghosts[i];
-		int16_t dx = Maze::wrapDX(g.x() - px), dy = g.y() - py;
+		int16_t dx = Maze::wrapDX(g.x() - player.x), dy = g.y() - player.y;
+
 		if (abs(dx) < 150 && abs(dy) < 150) {
+
 			if (g.fright) {
 				score += 20 << chain;
 				if (chain < 3) {
@@ -1065,8 +1018,11 @@ void checkCollisions() {
 				stateTimer = 50;
 				return;
 			}
+
 		}
+
 	}
+
 }
 
 void updatePlay() {
@@ -1109,15 +1065,14 @@ void updatePlay() {
 	}
 }
 
-// ---------------------------------------------------------------- main loop
 void loop() {
+
 	if (!arduboy.nextFrame()) {
 		return;
 	}
+
 	arduboy.pollButtons();
 	beep.timer();
-	frame++;
-	arduboy.clear();
 	sbuf = arduboy.getBuffer();
 
 	viewW = (gameState == GameState::Title || gameState == GameState::HighScore) ? WIDTH : VIEW_W;   // title / high scores: full screen
@@ -1131,22 +1086,7 @@ void loop() {
 			
 		case GameState::Title:
 
-			// slow spin demo behind the title, from the junction at (4,13): every
-			// direction there looks down a corridor, so no long flat wall fills the view
-			px = 4 * 256 + 128;
-			py = 13 * 256 + 128;
-			pa = frame;
-			renderView();
-			Sprites::drawExternalMask(0, 14, Images::Banner, Images::Banner_Mask, 0, 0);
-			Sprites::drawExternalMask(113, 54, Images::Sounds, Images::Sounds_Mask, !arduboy.audio.enabled(), !arduboy.audio.enabled());
-			if (arduboy.justPressed(A_BUTTON)) {
-				newGame();
-			}
-			if (arduboy.justPressed(B_BUTTON)) {
-				arduboy.audio.toggle();
-				arduboy.audio.saveOnOff();
-				sfx(880, 3);
-			}
+			title();
 			break;
 
 		case GameState::Ready:
@@ -1167,46 +1107,61 @@ void loop() {
 		case GameState::Play:
 
 			#if DEBUG_CLEAR_LEVEL
+
 				if (arduboy.pressed(A_BUTTON) && arduboy.justPressed(B_BUTTON)) {
-					// eat every pellet and power orb, then clear the level as updatePlay() would
+
 					for (uint8_t y = 0; y < MH; y++) {
+
 						for (uint8_t x = 0; x < MW; x++) {
 							maze.cells[y][x] &= ~(C_PEL | C_POW);
 						}
+
 					}
+
 					maze.pelletsLeft = 0;
 					gameState = GameState::Clear;
 					stateTimer = 75;
+
 					break;
+
 				}
 			#endif
+
 			#if DEBUG_END_GAME
+
 				if (arduboy.justPressed(B_BUTTON)) {
-					// as if all lives were lost: straight to the high score table
+
 					lives = 0;
 					enterHighScores();
 					break;
+
 				}
 			#endif
 
 			updatePlay();
 			renderView();
+
+
+			// Draw full size map?
+
 			if (arduboy.pressed(B_BUTTON)) {
-				// full maze map overlay (57x63)
 				arduboy.fillRect(17, 0, 61, 64, BLACK);
 				drawMap(19, 0, MW * 3, MH * 3, 0, 0);
 			}
+
 			drawHud();
 			break;
 
 		case GameState::Dying:
 
-			pa += 9; // spin out
+			player.angle += 9; // spin out
 			renderView();
 			drawHud();
 			centerBox(28, F("CAUGHT!"));   // steady while the view spins (blinking it every 2 frames just flickered)
 			sfx(200 + stateTimer * 16, 1);
+
 			if (!--stateTimer) {
+
 				if (--lives == 0) {
 					gameState = GameState::Over;
 				}
@@ -1215,6 +1170,7 @@ void loop() {
 					gameState = GameState::Ready;
 					stateTimer = 45;
 				}
+
 			}
 			break;
 
@@ -1222,12 +1178,15 @@ void loop() {
 
 			renderView();
 			drawHud();
-			if (frame & 4) {
+
+			if (arduboy.frameCount & 4) {
 				centerBox(28, F("ALL CLEAR!"));
 			}
+
 			if ((stateTimer & 7) == 0) {
 				sfx(400 + (75 - stateTimer) * 12, 3);
 			}
+
 			if (!--stateTimer) {
 				level++;
 				loadLevel();
@@ -1235,14 +1194,16 @@ void loop() {
 				gameState = GameState::Ready;
 				stateTimer = 45;
 			}
+
 			break;
 
 		case GameState::Over:
 
 			renderView();
 			drawHud();
-			centerBox(18, F("GAME OVER"));
-			centerBox(36, F("PRESS A"));
+
+			Sprites::drawExternalMask(5, 4, Images::GameOver, Images::GameOver_Mask, 0, 0);
+
 			if (arduboy.justPressed(A_BUTTON)) {
 				enterHighScores();
 			}

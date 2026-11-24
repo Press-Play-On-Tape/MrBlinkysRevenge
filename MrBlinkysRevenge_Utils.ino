@@ -16,15 +16,53 @@ int16_t icos(uint8_t a) {
 
 // ---------------------------------------------------------------- sound
 void sfx(uint16_t hz, uint8_t dur) {
+
 	if (arduboy.audio.enabled()) {
 		beep.tone(BeepPin1::freq(hz), dur);
 	}
+	
 }
 
-// ---------------------------------------------------------------- maze
+void updateGhosts() {
 
+	for (uint8_t i = 0; i < NUM_GHOSTS; i++) {
 
-// ---------------------------------------------------------------- ghosts
+		Ghost &g = ghosts[i];
+
+		if (g.state == G_WAIT) {
+
+			if (g.timer) {
+				g.timer--;
+			}
+			else {
+				g.state = G_LEAVE;
+				g.prog = 0;
+				g.dir = chooseDir(i);
+			}
+
+			continue;
+		}
+
+		g.prog += g.speed(level);
+
+		while (g.prog >= 256) {
+
+			g.prog -= 256;
+			g.cx = Maze::wrapCX(g.cx + DX[g.dir]);
+			g.cy += DY[g.dir];
+
+			if (g.state == G_LEAVE && g.cy <= 7) {
+				g.state = G_ACTIVE;
+			}
+
+			g.dir = chooseDir(i);
+
+		}
+
+	}
+
+}
+
 // Pick the next direction at a cell centre: never reverse unless forced.
 uint8_t chooseDir(uint8_t i) {
 	Ghost &g = ghosts[i];
@@ -41,8 +79,8 @@ uint8_t chooseDir(uint8_t i) {
 		ty = CORNER_Y[i];
 	}
 	else {
-		int8_t pcx = px >> 8, pcy = py >> 8;
-		uint8_t pd = ((uint8_t)(pa + 32) >> 6) & 3;
+		int8_t pcx = player.x >> 8, pcy = player.y >> 8;
+		uint8_t pd = ((uint8_t)(player.angle + 32) >> 6) & 3;
 		switch (i) {
 		case 0: // hunter
 			tx = pcx;
@@ -99,4 +137,27 @@ uint8_t chooseDir(uint8_t i) {
 		}
 	}
 	return best == 255 ? rev : best;
+}
+
+// Width in pixels of a Font4x6 string: letters advance 5px, spaces 3px.
+uint8_t textWidth(const __FlashStringHelper *s) {
+	const char *p = (const char *)s;
+	uint8_t w = 0;
+	for (char c; (c = pgm_read_byte(p++));) {
+		w += c == ' ' ? 3 : 5;
+	}
+	return w ? w - 1 : 0;
+}
+
+// Text on a black box with 3 clear pixels on every side
+// (Font4x6 glyphs occupy y+1 .. y+6).
+
+void textBox(int16_t x, int16_t y, const __FlashStringHelper *s) {
+	arduboy.fillRect(x - 3, y + 1 - 3, textWidth(s) + 2 * 3, 6 + 2 * 3, BLACK);
+	font4x6.setCursor(x, y);
+	font4x6.print(s);
+}
+
+void centerBox(int16_t y, const __FlashStringHelper *s) {
+	textBox((viewW - textWidth(s)) / 2, y, s);
 }
