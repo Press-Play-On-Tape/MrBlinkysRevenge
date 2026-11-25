@@ -28,6 +28,7 @@ Game game;
 uint8_t chain;
 uint8_t dyingAngle;     // facing when caught
 uint16_t dyingTurn;     // how far to spin while dying: over a full turn, ending facing the ghost
+uint8_t caughtBy;       // the ghost that caught you: it turns to face you while you spin
 
 
 void setup() {
@@ -263,6 +264,7 @@ void checkCollisions() {
 				game.gameState = GameState::Dying;
 				game.stateTimer = Constants::DyingFramesCount;
 				dyingAngle = game.player.angle;
+				caughtBy = i;
 				dyingTurn = 256 + (uint8_t)(angleTo(dx, dy) - dyingAngle);   // one full turn plus whatever's left to face it
 				return;
 			}

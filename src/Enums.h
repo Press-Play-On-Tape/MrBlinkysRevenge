@@ -2,7 +2,7 @@
 
 #define DEBUG_CLEAR_LEVEL 0 // testing: hold A and press B during play to complete the level (set to 0 for release)
 #define DEBUG_END_GAME 0    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
-#define DEBUG_ONE_LIFE 0    // testing: start each game with 1 life instead of 3 (set to 0 for release)
+#define DEBUG_ONE_LIFE 1    // testing: start each game with 1 life instead of 3 (set to 0 for release)
 
 enum class GameState : uint8_t {
 	SplashScreen,

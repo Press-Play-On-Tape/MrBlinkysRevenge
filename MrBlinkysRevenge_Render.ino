@@ -627,6 +627,9 @@ void drawGhosts() {
 		int16_t dx = Maze::wrapDX(pos.x - game.player.x);
 		int16_t dy = pos.y - game.player.y;
 		bool away = DX[g.dir] * dx + DY[g.dir] * dy > 0;
+		if (game.gameState == GameState::Dying && i == caughtBy) {
+			away = false;   // the ghost that caught you turns to look at you
+		}
 		drawGhost(i, gsx[i], gd[i], gsz[i], away);
 	}
 
