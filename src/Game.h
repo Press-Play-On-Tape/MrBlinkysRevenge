@@ -39,7 +39,8 @@ class Game {
 			uint8_t bestRun = 0;
 			this->player.angle = 128;
 			for (uint8_t k = 0; k < 4; k++) {
-				uint8_t d = PREF[k], run = 0;
+				uint8_t d = PREF[k];
+				uint8_t run = 0;
 				while (run < Constants::MazeWidth && this->maze.cellOpen(9 + DX[d] * (run + 1), 15 + DY[d] * (run + 1))) {
 					run++;
 				}
@@ -54,12 +55,12 @@ class Game {
 				g.prog = 0;
 				g.fright = 0;
 				g.timer = (i) * (delay + 30);
-				g.state = G_WAIT;
+				g.state = GhostStates::Wait;
 			}
 			this->ghosts[0].cx = 9;
 			this->ghosts[0].cy = 7;
 			this->ghosts[0].dir = 2;
-			this->ghosts[0].state = G_ACTIVE;
+			this->ghosts[0].state = GhostStates::Active;
 			this->ghosts[1].cx = 9;
 			this->ghosts[1].cy = 9;
 			this->ghosts[1].dir = 3;

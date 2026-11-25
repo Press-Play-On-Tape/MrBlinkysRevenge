@@ -97,7 +97,8 @@ class Maze {
 				x -= WORLD_W;
 			}
 
-			uint8_t cx = x >> 8, cy = y >> 8;
+			uint8_t cx = x >> 8;
+			uint8_t cy = y >> 8;
 
 			if (cy >= Constants::MazeHeight) {
 				return true;
@@ -209,14 +210,17 @@ class Maze {
 
 		bool allJoined(uint8_t total) {
 
-			uint8_t stack[50], n = 0, reached = 1;
+			uint8_t stack[50];
+			uint8_t n = 0;
+			uint8_t reached = 1;
 			this->cells[15][9] |= Constants::Temp_CellSeen;
 			stack[n++] = 7 * 5 + 4;
 
 			while (n) {
 
 				uint8_t i = stack[--n];
-				int8_t x = (i % 5) * 2 + 1, y = (i / 5) * 2 + 1;
+				int8_t x = (i % 5) * 2 + 1;
+				int8_t y = (i / 5) * 2 + 1;
 
 				for (uint8_t d = 0; d < 4; d++) {
 
@@ -224,7 +228,8 @@ class Maze {
 						continue;
 					}
 
-					int8_t nx = x + 2 * DX[d], ny = y + 2 * DY[d];
+					int8_t nx = x + 2 * DX[d];
+					int8_t ny = y + 2 * DY[d];
 
 					if (!roomOK(nx, ny) || (this->cells[y + DY[d]][x + DX[d]] & Constants::CellWall) || (this->cells[ny][nx] & Constants::Temp_CellSeen)) {
 						continue;
@@ -263,10 +268,13 @@ class Maze {
 
 			for (uint8_t k = 0; ok && k < 2; k++) {
 
-				int8_t x = k ? x1 : x0, y = k ? y1 : y0;
+				int8_t x = k ? x1 : x0;
+				int8_t y = k ? y1 : y0;
 				// a gap at odd x joins the rooms above and below it, at even x left and right
-				int8_t ax = (x & 1) ? x : x - 1, ay = (x & 1) ? y - 1 : y;
-				int8_t bx = (x & 1) ? x : x + 1, by = (x & 1) ? y + 1 : y;
+				int8_t ax = (x & 1) ? x : x - 1;
+				int8_t ay = (x & 1) ? y - 1 : y;
+				int8_t bx = (x & 1) ? x : x + 1;
+				int8_t by = (x & 1) ? y + 1 : y;
 
 				if ((roomOK(ax, ay) && this->roomExits(ax, ay) < 2) || (roomOK(bx, by) && this->roomExits(bx, by) < 2)) {
 					ok = false;
@@ -351,14 +359,16 @@ class Maze {
 			
 			while (joined < total) {
 			
-				int8_t x = 1 + 2 * this->rnd(5), y = 1 + 2 * this->rnd(10);
+				int8_t x = 1 + 2 * this->rnd(5);
+				int8_t y = 1 + 2 * this->rnd(10);
 			
 				if (!(this->cells[y][x] & Constants::Temp_CellMark)) {
 					continue;
 				}
 			
 				uint8_t d = this->rnd(4);
-				int8_t nx = x + 2 * DX[d], ny = y + 2 * DY[d];
+				int8_t nx = x + 2 * DX[d];
+				int8_t ny = y + 2 * DY[d];
 			
 				if (!roomOK(nx, ny) || (this->cells[ny][nx] & Constants::Temp_CellMark)) {
 					continue;
@@ -420,7 +430,12 @@ class Maze {
 			
 			for (uint8_t guard = 0; extra > 0 && guard < 200; guard++) {
 			
-				int8_t x, y, ax, ay, bx, by;
+				int8_t x;
+				int8_t y;
+				int8_t ax;
+				int8_t ay;
+				int8_t bx;
+				int8_t by;
 			
 				if (this->rnd(2)) {
 					x = 2 + 2 * this->rnd(4);
@@ -473,11 +488,13 @@ class Maze {
 						continue;
 					}
 
-					uint8_t d0 = this->rnd(4), k;
+					uint8_t d0 = this->rnd(4);
+					uint8_t k;
 
 					for (k = 0; k < 4; k++) {
 
-						uint8_t d = (d0 + k) & 3, e = (d + 1) & 3;
+						uint8_t d = (d0 + k) & 3;
+						uint8_t e = (d + 1) & 3;
 
 						if (this->tryClose(total, px + DX[d], py + DY[d], px + DX[e], py + DY[e])) {
 							break;
@@ -488,7 +505,8 @@ class Maze {
 					for (uint8_t j = 0; k == 4 && j < 4; j++) {
 
 						uint8_t d = (d0 + j) & 3;
-						int8_t x = px + DX[d], y = py + DY[d];
+						int8_t x = px + DX[d];
+						int8_t y = py + DY[d];
 
 						if (this->tryClose(total, x, y, x, y)) {
 							break;
@@ -524,7 +542,8 @@ class Maze {
 
 			}
 
-			int8_t ty = this->rnd(2) ? 1 : 3, by2 = this->rnd(2) ? Constants::MazeHeight - 2 : Constants::MazeHeight - 4;
+			int8_t ty = this->rnd(2) ? 1 : 3;
+			int8_t by2 = this->rnd(2) ? Constants::MazeHeight - 2 : Constants::MazeHeight - 4;
 			
 			this->cells[ty][1] = this->cells[ty][Constants::MazeWidth - 2] = Constants::CellPower;
 			this->cells[by2][1] = this->cells[by2][Constants::MazeWidth - 2] = Constants::CellPower;

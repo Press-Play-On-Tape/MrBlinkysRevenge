@@ -41,6 +41,17 @@ namespace Constants {
 	constexpr uint8_t  PelletFrames = 8;   // diameters 1..8, 8x8 frames
 	constexpr uint8_t  PowerFrames = 8;    // diameters 2..16 step 2, 16x16 frames
 
+	constexpr uint8_t  DyingFramesCount = 50;   // length of the caught spin
+	// the caught spin: how far round (out of 64) after frame e, easing out so
+	// it slows down and stops facing the ghost: 64 * (1 - (1 - e / 50)^2), e = 1 .. 50
+	const uint8_t DeathSpin[DyingFramesCount] PROGMEM = {
+		3, 5, 7, 10, 12, 14, 17, 19, 21, 23,
+		25, 27, 29, 31, 33, 34, 36, 38, 39, 41,
+		42, 44, 45, 47, 48, 49, 50, 52, 53, 54,
+		55, 56, 57, 57, 58, 59, 60, 60, 61, 61,
+		62, 62, 63, 63, 63, 64, 64, 64, 64, 64,
+	};
+
 	constexpr uint8_t  NumberHighScores = 3;   // entries in the high score table
 	constexpr uint8_t  NumberGhosts = 4;
 

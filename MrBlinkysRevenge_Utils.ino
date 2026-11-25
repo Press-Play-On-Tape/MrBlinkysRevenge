@@ -19,7 +19,8 @@ int16_t icos(uint8_t a) {
 // smaller to the larger side, then mirrors it into place (within ~2 units).
 // dx and dy must be within -255..255.
 uint8_t angleTo(int16_t dx, int16_t dy) {
-	uint16_t ax = abs(dx), ay = abs(dy);
+	uint16_t ax = abs(dx);
+	uint16_t ay = abs(dy);
 	if (ax == 0 && ay == 0) {
 		return 0;
 	}
@@ -50,13 +51,13 @@ void updateGhosts() {
 
 		Ghost &g = game.ghosts[i];
 
-		if (g.state == G_WAIT) {
+		if (g.state == GhostStates::Wait) {
 
 			if (g.timer) {
 				g.timer--;
 			}
 			else {
-				g.state = G_LEAVE;
+				g.state = GhostStates::Leave;
 				g.prog = 0;
 				g.dir = chooseDir(i);
 			}
@@ -72,8 +73,8 @@ void updateGhosts() {
 			g.cx = Maze::wrapCX(g.cx + DX[g.dir]);
 			g.cy += DY[g.dir];
 
-			if (g.state == G_LEAVE && g.cy <= 7) {
-				g.state = G_ACTIVE;
+			if (g.state == GhostStates::Leave && g.cy <= 7) {
+				g.state = GhostStates::Active;
 			}
 
 			g.dir = chooseDir(i);
@@ -88,10 +89,11 @@ void updateGhosts() {
 uint8_t chooseDir(uint8_t i) {
 	Ghost &g = game.ghosts[i];
 	uint8_t rev = (g.dir + 2) & 3;
-	int8_t tx, ty;
-	bool randomPick = g.fright || (i == 3 && g.state == G_ACTIVE && !game.scatter);
+	int8_t tx;
+	int8_t ty;
+	bool randomPick = g.fright || (i == 3 && g.state == GhostStates::Active && !game.scatter);
 
-	if (g.state == G_LEAVE) {
+	if (g.state == GhostStates::Leave) {
 		tx = 9;
 		ty = 7;
 	}
@@ -100,7 +102,8 @@ uint8_t chooseDir(uint8_t i) {
 		ty = CORNER_Y[i];
 	}
 	else {
-		int8_t pcx = game.player.x >> 8, pcy = game.player.y >> 8;
+		int8_t pcx = game.player.x >> 8;
+		int8_t pcy = game.player.y >> 8;
 		uint8_t pd = ((uint8_t)(game.player.angle + 32) >> 6) & 3;
 		switch (i) {
 		case 0: // hunter
@@ -112,7 +115,8 @@ uint8_t chooseDir(uint8_t i) {
 			ty = pcy + 4 * DY[pd];
 			break;
 		case 2: { // shy
-			int16_t ddx = pcx - g.cx, ddy = pcy - g.cy;
+			int16_t ddx = pcx - g.cx;
+			int16_t ddy = pcy - g.cy;
 			if (ddx * ddx + ddy * ddy > 36) {
 				tx = pcx;
 				ty = pcy;
@@ -136,12 +140,13 @@ uint8_t chooseDir(uint8_t i) {
 		if (d == rev) {
 			continue;
 		}
-		int8_t nx = g.cx + DX[d], ny = g.cy + DY[d];
+		int8_t nx = g.cx + DX[d];
+		int8_t ny = g.cy + DY[d];
 		if (!game.maze.cellOpen(nx, ny)) {
 			continue;
 		}
 		// don't wander back into the den from outside
-		if (g.state == G_ACTIVE && nx == 9 && ny == 8 && d == 1) {
+		if (g.state == GhostStates::Active && nx == 9 && ny == 8 && d == 1) {
 			continue;
 		}
 		int16_t s;
@@ -149,7 +154,8 @@ uint8_t chooseDir(uint8_t i) {
 			s = random(1000);
 		}
 		else {
-			int16_t ex = tx - nx, ey = ty - ny;
+			int16_t ex = tx - nx;
+			int16_t ey = ty - ny;
 			s = ex * ex + ey * ey;
 		}
 		if (s < bestScore) {
@@ -158,27 +164,4 @@ uint8_t chooseDir(uint8_t i) {
 		}
 	}
 	return best == 255 ? rev : best;
-}
-
-// Width in pixels of a Font4x6 string: letters advance 5px, spaces 3px.
-uint8_t textWidth(const __FlashStringHelper *s) {
-	const char *p = (const char *)s;
-	uint8_t w = 0;
-	for (char c; (c = pgm_read_byte(p++));) {
-		w += c == ' ' ? 3 : 5;
-	}
-	return w ? w - 1 : 0;
-}
-
-// Text on a black box with 3 clear pixels on every side
-// (Font4x6 glyphs occupy y+1 .. y+6).
-
-void textBox(int16_t x, int16_t y, const __FlashStringHelper *s) {
-	arduboy.fillRect(x - 3, y + 1 - 3, textWidth(s) + 2 * 3, 6 + 2 * 3, BLACK);
-	font4x6.setCursor(x, y);
-	font4x6.print(s);
-}
-
-void centerBox(int16_t y, const __FlashStringHelper *s) {
-	textBox((viewW - textWidth(s)) / 2, y, s);
 }

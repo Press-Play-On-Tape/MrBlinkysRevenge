@@ -6,7 +6,8 @@ class Player {
 
 	public:
 
-		int16_t x, y;      // position, 8.8 fixed-point cells (x wraps through the side tunnel)
+		int16_t x;   // position, 8.8 fixed-point cells (x wraps through the side tunnel)
+		int16_t y;
 		uint8_t angle;     // facing, 256 = full turn: 0 east, 64 south, 128 west, 192 north
 
 		void wrap() {
