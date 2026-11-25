@@ -829,6 +829,27 @@ void drawHud() {
 
 }
 
+// Eating a power orb: the 3D view flashes white for 2 frames, then 16 sparks
+// fly out from the middle, each a 2x2 dot with a black edge so it shows against the walls ..
+
+void drawPowerBurst() {
+
+	if (game.powerBurst > Constants::PowerBurstFrames - 2) {
+		arduboy.fillRect(0, 0, viewW, HEIGHT, WHITE);
+		return;
+	}
+
+	uint8_t r = (Constants::PowerBurstFrames - 1 - game.powerBurst) * 6;   // 6 .. 60, past the view's corners
+
+	for (uint8_t a = 0; a < 16; a++) {
+		int16_t x = viewW / 2 + ((icos(a * 16) * r) >> 8);
+		int16_t y = 32 + ((isin(a * 16) * r) >> 8);
+		arduboy.fillRect(x - 2, y - 2, 4, 4, BLACK);
+		arduboy.fillRect(x - 1, y - 1, 2, 2, WHITE);
+	}
+
+}
+
 void renderView() {
 	castWalls();
 	drawPellets();

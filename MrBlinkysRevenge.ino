@@ -209,6 +209,7 @@ void updatePlayer() {
 		game.score += 5;
 		game.maze.pelletsLeft--;
 		game.powerTimer = game.powerDuration();
+		game.powerBurst = Constants::PowerBurstFrames;
 		chain = 0;
 
 		for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
@@ -387,6 +388,11 @@ void loop() {
 
 			updatePlay();
 			renderView();
+
+			if (game.powerBurst) {
+				drawPowerBurst();
+				game.powerBurst--;
+			}
 
 
 			// Draw full size map?

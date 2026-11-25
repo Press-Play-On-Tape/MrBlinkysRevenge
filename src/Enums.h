@@ -43,6 +43,7 @@ namespace Constants {
 
 	constexpr uint8_t  PelletFrames = 8;   			// Diameters 1..8: 1..6 in Images::Pellet (8x8), 7..8 in Images::PelletLarge (10x10)
 	constexpr uint8_t  PowerFrames = 8;   			// Diameters 2..16 step 2: 2..14 in Images::Power (16x16), 16 in Images::PowerLarge (18x18)
+	constexpr uint8_t  PowerBurstFrames = 12;   		// eating a power orb: 2 frames of flash, then 10 of a ring bursting out
 	constexpr uint8_t  PelletLargeFrom = 6;   		// first frame drawn from Images::PelletLarge
 	constexpr uint8_t  PowerLargeFrom = 7;   		// first frame drawn from Images::PowerLarge
 

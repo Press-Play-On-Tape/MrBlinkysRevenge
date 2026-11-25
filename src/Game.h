@@ -26,6 +26,7 @@ class Game {
 
 		uint16_t stateTimer;   // frames left in the current timed state (Ready, Dying, Clear ..)
 		uint16_t powerTimer;   // frames of fright left after a power orb
+		uint8_t powerBurst;     // frames left of the power orb burst: a flash, then a ring bursting out
 		uint16_t modeTimer;    // frames into the current scatter / chase phase
 		bool scatter;          // ghosts head for their corners rather than chasing
 
@@ -72,6 +73,7 @@ class Game {
 			this->ghosts[3].cy = 9;
 			this->ghosts[3].dir = 2;
 			this->powerTimer = 0;
+			this->powerBurst = 0;
 			this->modeTimer = 0;
 			this->scatter = true;
 		}
