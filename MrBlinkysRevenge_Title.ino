@@ -4,9 +4,9 @@ void title() {
 
 	// Slow spin demo behind the title, from the junction at (4,13) ..
 
-	player.x = 4 * 256 + 128;
-	player.y = 13 * 256 + 128;
-	player.angle = arduboy.frameCount;
+	game.player.x = 4 * 256 + 128;
+	game.player.y = 13 * 256 + 128;
+	game.player.angle = arduboy.frameCount;
 
 	renderView();
 
@@ -14,7 +14,7 @@ void title() {
 	Sprites::drawExternalMask(113, 54, Images::Sounds, Images::Sounds_Mask, !arduboy.audio.enabled(), !arduboy.audio.enabled());
 
 	if (arduboy.justPressed(A_BUTTON)) {
-		newGame();
+		game.newGame();
 	}
 	
 	if (arduboy.justPressed(B_BUTTON)) {

@@ -13,7 +13,7 @@ void splashScreen() {
 
     if (justPressed > 0) {
         
-        gameState = GameState::Title; 
+        game.gameState = GameState::Title; 
 
     }
 

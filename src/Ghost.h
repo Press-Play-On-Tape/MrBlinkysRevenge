@@ -1,5 +1,6 @@
 // A ghost: moves cell to cell along the maze grid.
 #pragma once
+
 #include <stdint.h>
 #include "Maze.h"
 
@@ -22,12 +23,12 @@ public:
 
 	// world position in 8.8 fixed-point cells (x may be just outside the maze
 	// while passing through the side tunnel)
-	int16_t x() const { return cx * 256 + 128 + DX[dir] * (int16_t)prog; }
-	int16_t y() const { return cy * 256 + 128 + DY[dir] * (int16_t)prog; }
+	int16_t x() const { return this->cx * 256 + 128 + DX[this->dir] * (int16_t)this->prog; }
+	int16_t y() const { return this->cy * 256 + 128 + DY[this->dir] * (int16_t)this->prog; }
 
 	// movement speed in 1/256 cell per frame
 	uint8_t speed(uint8_t level) const {
-		if (fright) {
+		if (this->fright) {
 			return 8;
 		}
 		uint8_t s = 13 + level;
@@ -36,12 +37,12 @@ public:
 
 	// turn around mid-corridor (when a power orb is eaten)
 	void reverse() {
-		if (prog == 0) {
+		if (this->prog == 0) {
 			return;
 		}
-		cx = Maze::wrapCX(cx + DX[dir]);
-		cy += DY[dir];
-		dir = (dir + 2) & 3;
-		prog = 256 - prog;
+		this->cx = Maze::wrapCX(this->cx + DX[this->dir]);
+		this->cy += DY[this->dir];
+		this->dir = (this->dir + 2) & 3;
+		this->prog = 256 - this->prog;
 	}
 };

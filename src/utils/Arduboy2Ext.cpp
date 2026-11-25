@@ -4,56 +4,56 @@ Arduboy2Ext::Arduboy2Ext() : Arduboy2() { }
 
 uint8_t Arduboy2Ext::justPressedButtons() const {
 
-  return (~previousButtonState & currentButtonState);
+  return (~this->previousButtonState & this->currentButtonState);
 
 }
 
 uint8_t Arduboy2Ext::pressedButtons() const {
 
-  return currentButtonState;
+  return this->currentButtonState;
 
 }
 
 void Arduboy2Ext::clearButtonState() {
 
-  currentButtonState = previousButtonState = 0;
+  this->currentButtonState = this->previousButtonState = 0;
 
 }
 
 
 void Arduboy2Ext::resetFrameCount() {
 
-  frameCount = 0;
+  this->frameCount = 0;
 
 }
 
 uint16_t Arduboy2Ext::getFrameCount() const {
 
-  return frameCount;
+  return this->frameCount;
 
 }
 
 uint16_t Arduboy2Ext::getFrameCount(uint16_t mod) const {
 
-  return frameCount % mod;
+  return this->frameCount % mod;
 
 }
 
 bool Arduboy2Ext::getFrameCountHalf(uint8_t mod) const {
 
-	return getFrameCount(mod) > (mod / 2);
+	return this->getFrameCount(mod) > (mod / 2);
 
 }
 
 bool Arduboy2Ext::isFrameCount(uint16_t mod) const {
 
-    return (frameCount % mod) == 0;
+    return (this->frameCount % mod) == 0;
 
 }
 
 bool Arduboy2Ext::isFrameCount(uint16_t mod, uint16_t val) const {
 
-    return (frameCount % mod) == val;
+    return (this->frameCount % mod) == val;
 
 }
 
@@ -68,7 +68,7 @@ void Arduboy2Ext::drawHorizontalDottedLine(uint8_t x1, uint8_t x2, uint8_t y, ui
 
 	for (uint8_t x = 0; x <= diff; x += 2) {
 
-		drawPixel(x1 + x, y, colour);
+		this->drawPixel(x1 + x, y, colour);
 
   }
 
@@ -84,7 +84,7 @@ void Arduboy2Ext::drawVerticalDottedLine(uint8_t y1, uint8_t y2, uint8_t x, uint
 
 	for (uint8_t y = 0; y <= diff; y += 2) {
 
-		drawPixel(x, y1 + y, colour);
+		this->drawPixel(x, y1 + y, colour);
 
   }
 

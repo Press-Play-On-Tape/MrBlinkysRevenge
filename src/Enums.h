@@ -26,22 +26,35 @@ namespace Constants {
 	constexpr uint16_t EEPROM_Address = EEPROM_STORAGE_SPACE_START + 420;
 	constexpr uint8_t  EEPROM_Magic = 0x7D  ;
 
+	constexpr uint8_t  MazeWidth = 19;    // cells
+	constexpr uint8_t  MazeHeight = 21;   // cells
+
+	// maze cell flags (Maze::cells)
+	constexpr uint8_t  CellWall = 1;
+	constexpr uint8_t  CellPellet = 2;
+	constexpr uint8_t  CellPower = 4;
+	constexpr uint8_t  CellInner = 8;    // wall fully surrounded by walls (hidden on map)
+	constexpr uint8_t  Temp_CellMark = 16;   // level generation only: room already joined to the tree
+	constexpr uint8_t  Temp_CellSeen = 32;   // level generation only: room reached by Maze::allJoined()
+
+	// sprite frame counts (Images::Pellet / Images::Power)
+	constexpr uint8_t  PelletFrames = 8;   // diameters 1..8, 8x8 frames
+	constexpr uint8_t  PowerFrames = 8;    // diameters 2..16 step 2, 16x16 frames
+
+	constexpr uint8_t  NumberHighScores = 3;   // entries in the high score table
+	constexpr uint8_t  NumberGhosts = 4;
+
+	constexpr uint8_t  WidthOf3DView = 96;   // width of the 3D view; the right 32px is the HUD
+	constexpr uint8_t  FocalLength = 72;     // projection distance in pixels (~66 degree FOV)
+	constexpr uint16_t WallProjectionScale = FocalLength * 256;   // wall height on screen = this / distance
+
+
+	// smooth 0..13 noise used to roughen rock walls
+	const uint8_t RockWall_Noise[16] PROGMEM = { 3, 9, 5, 12, 7, 2, 10, 6, 13, 4, 8, 11, 1, 6, 9, 4 };
+
 };
 
-#define C_WALL  1
-#define C_PEL   2
-#define C_POW   4
-#define C_INNER 8      // wall fully surrounded by walls (hidden on map)
-#define PELLET_FRAMES 8   // diameters 1..8, 8x8 frames
-#define POWER_FRAMES 8    // diameters 2..16 step 2, 16x16 frames
 
-#define NUM_HIGH 3        // entries in the high score table
- 
-
-#define VIEW_W     96         // width of the 3D view; the right 32px is the HUD
-#define FOCAL      72          // projection distance in pixels (~66 degree FOV)
-#define WALLK      (FOCAL * 256)
-#define NUM_GHOSTS 4
 
 
 

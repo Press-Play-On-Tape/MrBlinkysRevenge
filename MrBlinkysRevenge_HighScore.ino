@@ -24,17 +24,17 @@ uint8_t editPos;            // letter being edited, 0..2
 //
 void enterHighScores() {
 
-	gameState = GameState::HighScore;
-	ghosts[0].fright = 0;   // the screen's ghost is drawn as ghost 0: show it unfrightened
+	game.gameState = GameState::HighScore;
+	game.ghosts[0].fright = 0;   // the screen's ghost is drawn as ghost 0: show it unfrightened
 	editSlot = 255;
 
-	for (uint8_t i = 0; i < NUM_HIGH; i++) {
-		if (score > highScores[i].score) {
-			for (uint8_t j = NUM_HIGH - 1; j > i; j--) {
-				highScores[j] = highScores[j - 1];
+	for (uint8_t i = 0; i < Constants::NumberHighScores; i++) {
+		if (game.score > game.highScores[i].score) {
+			for (uint8_t j = Constants::NumberHighScores - 1; j > i; j--) {
+				game.highScores[j] = game.highScores[j - 1];
 			}
-			memset(highScores[i].initials, 'A', 3);   // fresh entry: start from AAA
-			highScores[i].score = score;
+			memset(game.highScores[i].initials, 'A', 3);   // fresh entry: start from AAA
+			game.highScores[i].score = game.score;
 			editSlot = i;
 			editPos = 0;
 			break;
@@ -49,7 +49,7 @@ void enterHighScores() {
 //
 void editInitials() {
 
-	char &c = highScores[editSlot].initials[editPos];
+	char &c = game.highScores[editSlot].initials[editPos];
 
 	if (arduboy.justPressed(UP_BUTTON)) {
 		c = c >= 'Z' || c < 'A' ? 'A' : c + 1;
@@ -69,7 +69,7 @@ void editInitials() {
 			editPos++;
 		}
 		else if (arduboy.justPressed(A_BUTTON)) {
-			saveHighScores();
+			game.saveHighScores();
 			editSlot = 255;
 			sfx(1400, 5);
 		}
@@ -108,10 +108,10 @@ void highScore() {
 		editInitials();
 	}
 	else if (arduboy.justPressed(A_BUTTON)) {
-		level = 1;
-		loadLevel();
-		resetPositions();
-		gameState = GameState::Title;
+		game.level = 1;
+		game.loadLevel();
+		game.resetPositions();
+		game.gameState = GameState::Title;
 		return;
 	}
 
@@ -123,14 +123,14 @@ void highScore() {
 	drawGhost(0, sx, 0, HS_GHOST_SIZE, false, HS_GHOST_Y, true);
 
 	// no heading: the banner fills the top, leaving room for just the rows
-	for (uint8_t i = 0; i < NUM_HIGH; i++) {
+	for (uint8_t i = 0; i < Constants::NumberHighScores; i++) {
 		int16_t y = HS_TABLE_Y + i * HS_ROW_H;
 		font4x6.setCursor(HS_TABLE_X, y);
 		for (uint8_t k = 0; k < 3; k++) {
-			font4x6.print(highScores[i].initials[k]);
+			font4x6.print(game.highScores[i].initials[k]);
 		}
 		font4x6.print(' ');
-		printNum(highScores[i].score, 5);
+		printNum(game.highScores[i].score, 5);
 
 		if (i == editSlot && (arduboy.frameCount & 8)) {
 			// blinking underline under the letter being edited
