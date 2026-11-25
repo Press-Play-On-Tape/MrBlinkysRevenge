@@ -21,8 +21,7 @@ uint16_t wallK = Constants::WallProjectionScale;   // wall projection scale: Con
 uint16_t zbuf[WIDTH];
 uint8_t fkey[WIDTH];
 uint8_t *sbuf;
-int16_t cdx;  			// camera direction 
-int16_t cdy;
+Point camera;            // camera direction: a unit vector in Q8 (x = cos, y = sin of the player's angle)
 
 Game game;
 
@@ -240,8 +239,9 @@ void checkCollisions() {
 	for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
 	
 		Ghost &g = game.ghosts[i];
-		int16_t dx = Maze::wrapDX(g.x() - game.player.x);
-		int16_t dy = g.y() - game.player.y;
+		Point pos = g.position();
+		int16_t dx = Maze::wrapDX(pos.x - game.player.x);
+		int16_t dy = pos.y - game.player.y;
 
 		if (abs(dx) < 150 && abs(dy) < 150) {
 
@@ -394,7 +394,7 @@ void loop() {
 
 			if (arduboy.pressed(B_BUTTON)) {
 				arduboy.fillRect(17, 0, 61, 64, BLACK);
-				drawMap(19, 0, Constants::MazeWidth * 3, Constants::MazeHeight * 3, 0, 0);
+				drawMap(Rect(19, 0, Constants::MazeWidth * 3, Constants::MazeHeight * 3), Point(0, 0));
 			}
 
 			drawHud();

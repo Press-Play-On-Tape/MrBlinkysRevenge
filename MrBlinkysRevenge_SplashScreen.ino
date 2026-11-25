@@ -2,8 +2,6 @@
 
 static constexpr uint8_t ppotFrames = (1.6 *30); // 1.6s animation loop
 
-
-
 // ----------------------------------------------------------------------------
 //  Handle state updates .. 
 //

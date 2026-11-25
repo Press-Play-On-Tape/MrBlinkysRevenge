@@ -1,8 +1,8 @@
 #pragma once
 
-#define DEBUG_CLEAR_LEVEL 1 // testing: hold A and press B during play to complete the level (set to 0 for release)
+#define DEBUG_CLEAR_LEVEL 0 // testing: hold A and press B during play to complete the level (set to 0 for release)
 #define DEBUG_END_GAME 0    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
-#define DEBUG_ONE_LIFE 1    // testing: start each game with 1 life instead of 3 (set to 0 for release)
+#define DEBUG_ONE_LIFE 0    // testing: start each game with 1 life instead of 3 (set to 0 for release)
 
 enum class GameState : uint8_t {
 	SplashScreen,
@@ -29,21 +29,22 @@ namespace Constants {
 	constexpr uint8_t  MazeWidth = 19;    // cells
 	constexpr uint8_t  MazeHeight = 21;   // cells
 
-	// maze cell flags (Maze::cells)
+
+	// Maze cell flags (Maze::cells) ..
+
 	constexpr uint8_t  CellWall = 1;
 	constexpr uint8_t  CellPellet = 2;
 	constexpr uint8_t  CellPower = 4;
-	constexpr uint8_t  CellInner = 8;    // wall fully surrounded by walls (hidden on map)
-	constexpr uint8_t  Temp_CellMark = 16;   // level generation only: room already joined to the tree
-	constexpr uint8_t  Temp_CellSeen = 32;   // level generation only: room reached by Maze::allJoined()
+	constexpr uint8_t  Temp_CellMark = 16;   		// level generation only: room already joined to the tree
+	constexpr uint8_t  Temp_CellSeen = 32;   		// level generation only: room reached by Maze::allJoined()
 
-	// sprite frame counts (Images::Pellet / Images::Power)
-	constexpr uint8_t  PelletFrames = 8;   // diameters 1..8, 8x8 frames
-	constexpr uint8_t  PowerFrames = 8;    // diameters 2..16 step 2, 16x16 frames
 
-	constexpr uint8_t  DyingFramesCount = 50;   // length of the caught spin
-	// the caught spin: how far round (out of 64) after frame e, easing out so
-	// it slows down and stops facing the ghost: 64 * (1 - (1 - e / 50)^2), e = 1 .. 50
+	// Sprite frame counts (Images::Pellet / Images::Power) ..
+
+	constexpr uint8_t  PelletFrames = 8;   			// Diameters 1..8, 8x8 frames
+	constexpr uint8_t  PowerFrames = 8;   			// Diameters 2..16 step 2, 16x16 frames
+
+	constexpr uint8_t  DyingFramesCount = 50;   
 	const uint8_t DeathSpin[DyingFramesCount] PROGMEM = {
 		3, 5, 7, 10, 12, 14, 17, 19, 21, 23,
 		25, 27, 29, 31, 33, 34, 36, 38, 39, 41,
@@ -52,13 +53,19 @@ namespace Constants {
 		62, 62, 63, 63, 63, 64, 64, 64, 64, 64,
 	};
 
-	constexpr uint8_t  NumberHighScores = 3;   // entries in the high score table
+	constexpr uint8_t  NumberHighScores = 3;   		// Entries in the high score table
 	constexpr uint8_t  NumberGhosts = 4;
 
-	constexpr uint8_t  WidthOf3DView = 96;   // width of the 3D view; the right 32px is the HUD
-	constexpr uint8_t  FocalLength = 72;     // projection distance in pixels (~66 degree FOV)
+	constexpr uint8_t  WidthOf3DView = 96;   		// Width of the 3D view; the right 32px is the HUD
+	constexpr uint8_t  FocalLength = 72;     		// Projection distance in pixels (~66 degree FOV)
 	constexpr uint16_t WallProjectionScale = FocalLength * 256;   // wall height on screen = this / distance
 
+	constexpr uint8_t HighScore_GhostSize = 64;    	// projected size handed to drawGhost()
+	constexpr uint8_t HighScore_TableX = 85;       	
+	constexpr uint8_t HighScore_TableY = 37;       	
+	constexpr uint8_t HighScore_RowHeight = 9;
+	constexpr int8_t  HighScore_GhostY = 6;        	
+	constexpr uint8_t HighScore_GhostSway = 20;    	
 
 	// smooth 0..13 noise used to roughen rock walls
 	const uint8_t RockWall_Noise[16] PROGMEM = { 3, 9, 5, 12, 7, 2, 10, 6, 13, 4, 8, 11, 1, 6, 9, 4 };

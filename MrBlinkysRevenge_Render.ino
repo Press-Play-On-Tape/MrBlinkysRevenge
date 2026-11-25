@@ -1,7 +1,8 @@
 #include "src/utils/Arduboy2Ext.h"
 
-// ---------------------------------------------------------------- drawing
-// OR a pattern into a vertical span of the view (inclusive), or clear it.
+
+// OR a pattern into a vertical span of the view (inclusive), or clear it ..
+
 void span(int16_t x, int16_t y0, int16_t y1, uint8_t pat, bool clr = false) {
 
 	if (x < 0 || x >= viewW) {
@@ -100,7 +101,8 @@ void brickCol(uint8_t col, int16_t y0, int16_t y1, uint16_t h, uint8_t u, uint16
 
 
 // Rock: jagged ceiling/floor edges plus irregular cracks splitting the face
-// into uneven stone blocks. 'hs' seeds the noise so neighbouring cells join up.
+// into uneven stone blocks. 'hs' seeds the noise so neighbouring cells join up ..
+
 void rockCol(uint8_t col, int16_t y0, int16_t y1, uint16_t h, uint8_t u, uint16_t perp, uint8_t pat, bool dark, uint8_t hs) {
 
 	uint8_t i = (u >> 5) + hs;
@@ -138,11 +140,11 @@ void rockCol(uint8_t col, int16_t y0, int16_t y1, uint16_t h, uint8_t u, uint16_
 
 void castWalls() {
 
-	cdx = icos(game.player.angle);
-	cdy = isin(game.player.angle);
+	camera.x = icos(game.player.angle);
+	camera.y = isin(game.player.angle);
 
-	int16_t plX = (int16_t)((-(int32_t)cdy * 169) >> 8);
-	int16_t plY = (int16_t)(((int32_t)cdx * 169) >> 8);
+	int16_t plX = (int16_t)((-(int32_t)camera.y * 169) >> 8);
+	int16_t plY = (int16_t)(((int32_t)camera.x * 169) >> 8);
 	int8_t mx0 = game.player.x >> 8;
 	int8_t my0 = game.player.y >> 8;
 	uint8_t fx = game.player.x & 255;
@@ -153,8 +155,8 @@ void castWalls() {
 	int32_t stepX = (int32_t)plX * 16 / 3;
 	int32_t stepY = (int32_t)plY * 16 / 3;
 	int16_t half = (viewW - 1) * 8;
-	int32_t accX = ((int32_t)cdx * 256) - (int32_t)plX * half / 3;
-	int32_t accY = ((int32_t)cdy * 256) - (int32_t)plY * half / 3;
+	int32_t accX = ((int32_t)camera.x * 256) - (int32_t)plX * half / 3;
+	int32_t accY = ((int32_t)camera.y * 256) - (int32_t)plY * half / 3;
 
 	for (uint8_t col = 0; col < viewW; col++, accX += stepX, accY += stepY) {
 
@@ -162,8 +164,8 @@ void castWalls() {
 		int16_t rY = accY >> 8;
 		uint16_t aX = abs(rX);
 		uint16_t aY = abs(rY);
-		uint16_t ddX = aX > 255 ? pgm_read_word(&RECIP[aX >> 1]) >> 1 : pgm_read_word(&RECIP[aX]);
-		uint16_t ddY = aY > 255 ? pgm_read_word(&RECIP[aY >> 1]) >> 1 : pgm_read_word(&RECIP[aY]);
+		uint16_t ddX = aX > 255 ? pgm_read_word(&LookupTables::Reciprocal[aX >> 1]) >> 1 : pgm_read_word(&LookupTables::Reciprocal[aX]);
+		uint16_t ddY = aY > 255 ? pgm_read_word(&LookupTables::Reciprocal[aY >> 1]) >> 1 : pgm_read_word(&LookupTables::Reciprocal[aY]);
 		int8_t sX;
 		int8_t sY;
 		uint16_t sdX;
@@ -189,6 +191,7 @@ void castWalls() {
 		int8_t mx = mx0;
 		int8_t my = my0;
 		uint8_t side = 0;
+
 		for (uint8_t i = 0; i < 48; i++) {
 
 			if (sdX < sdY) {
@@ -226,7 +229,7 @@ void castWalls() {
 		int16_t y1 = 32 + (int16_t)(h >> 1);
 
 		uint8_t lv = wallLevel(h, side);
-		uint8_t pat = pgm_read_byte(&DITHER[lv][col & 3]);   // smooth distance shading
+		uint8_t pat = pgm_read_byte(&LookupTables::Dither[lv][col & 3]);   // smooth distance shading
 
 		if (game.wallStyle == STYLE_SMOOTH) {
 			span(col, y0, y1, pat);
@@ -275,15 +278,15 @@ void castWalls() {
 
 // Project a world point into the view. Returns false if behind / too far ..
 
-bool project(int16_t ox, int16_t oy, int16_t &sx, uint16_t &depth, int16_t &size) {
+bool project(Point world, int16_t &sx, uint16_t &depth, int16_t &size) {
 
-	int16_t dx = Maze::wrapDX(ox - game.player.x);
-	int16_t dy = oy - game.player.y;
-	int32_t d = ((int32_t)dx * cdx + (int32_t)dy * cdy) >> 8;
+	int16_t dx = Maze::wrapDX(world.x - game.player.x);
+	int16_t dy = world.y - game.player.y;
+	int32_t d = ((int32_t)dx * camera.x + (int32_t)dy * camera.y) >> 8;
 
 	if (d < 40 || d > 9 * 256) return false;
 
-	int16_t lat = ((int32_t)dy * cdx - (int32_t)dx * cdy) >> 8;
+	int16_t lat = ((int32_t)dy * camera.x - (int32_t)dx * camera.y) >> 8;
 	
 	
 	// Off-screen if |lat|/d > (viewW/2)/72 (with margin for sprite width) ..
@@ -307,8 +310,8 @@ void drawPellets() {
 
 	int8_t pcx = game.player.x >> 8;
 	int8_t pcy = game.player.y >> 8;
-	int8_t stepX = cdx > 0 ? -1 : 1;
-	int8_t stepY = cdy > 0 ? -1 : 1;
+	int8_t stepX = camera.x > 0 ? -1 : 1;
+	int8_t stepY = camera.y > 0 ? -1 : 1;
 
 	for (int8_t j = -5; j <= 5; j++) {
 
@@ -330,7 +333,7 @@ void drawPellets() {
 			int16_t size;
 			uint16_t depth;
 
-			if (!project(x * 256 + 128, y * 256 + 128, sx, depth, size)) 	{ continue; }
+			if (!project(Point(x * 256 + 128, y * 256 + 128), sx, depth, size)) 	{ continue; }
 			if (sx < 0 || sx >= viewW || zbuf[sx] <= depth) 				{ continue; }
 
 			int16_t sy = 32 + size / 5;
@@ -582,7 +585,7 @@ void drawGhosts() {
 
 	for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
 
-		if (project(game.ghosts[i].x(), game.ghosts[i].y(), gsx[i], gd[i], gsz[i])) {
+		if (project(game.ghosts[i].position(), gsx[i], gd[i], gsz[i])) {
 			order[n++] = i;
 		}
 
@@ -608,8 +611,9 @@ void drawGhosts() {
 		uint8_t i = order[k];
 		// moving away from the player (its heading points along the line of sight)
 		Ghost &g = game.ghosts[i];
-		int16_t dx = Maze::wrapDX(g.x() - game.player.x);
-		int16_t dy = g.y() - game.player.y;
+		Point pos = g.position();
+		int16_t dx = Maze::wrapDX(pos.x - game.player.x);
+		int16_t dy = pos.y - game.player.y;
 		bool away = DX[g.dir] * dx + DY[g.dir] * dy > 0;
 		drawGhost(i, gsx[i], gd[i], gsz[i], away);
 	}
@@ -617,40 +621,40 @@ void drawGhosts() {
 }
 
 
-void mapPix(int16_t renderXPos, int16_t renderYPos, uint8_t w, uint8_t h, int16_t x, int16_t y,	uint8_t color = WHITE) {
+void mapPix(const Rect &window, int16_t x, int16_t y, uint8_t color = WHITE) {
 	
-	if (x < 0 || y < 0 || x >= w || y >= h) {
+	if (x < 0 || y < 0 || x >= window.width || y >= window.height) {
 		return;
 	}
 
-	arduboy.drawPixel(renderXPos + x, renderYPos + y, color);
+	arduboy.drawPixel(window.x + x, window.y + y, color);
 
 }
 
 
-// Draw the maze at 3px per cell into a window. (ox, oy) is the map pixel at
+// Draw the maze at 3px per cell into a window. offset is the map pixel at
 // the window's top-left corner ..
 
-void drawMap(int16_t renderXPos, int16_t renderYPos, uint8_t width, uint8_t height, int16_t ox, int16_t oy) {
+void drawMap(Rect window, Point offset) {
 
 	bool blink = arduboy.frameCount & 8;
 
-	int16_t cyy = (oy + 30) / 3 - 10;   // floor div / mod for negatives
-	int16_t syy = oy - cyy * 3;
+	int16_t cyy = (offset.y + 30) / 3 - 10;   // floor div / mod for negatives
+	int16_t syy = offset.y - cyy * 3;
 	
-	for (uint8_t y = 0; y < height; y++) {
+	for (uint8_t y = 0; y < window.height; y++) {
 
-		uint8_t *row = sbuf + ((renderYPos + y) >> 3) * 128 + renderXPos;
-		uint8_t bit = 1 << ((renderYPos + y) & 7);
+		uint8_t *row = sbuf + ((window.y + y) >> 3) * 128 + window.x;
+		uint8_t bit = 1 << ((window.y + y) & 7);
 
 		if (cyy >= 0 && cyy < Constants::MazeHeight) {
 
-			int16_t cxx = (ox + 30) / 3 - 10;
-			int16_t sxx = ox - cxx * 3;
+			int16_t cxx = (offset.x + 30) / 3 - 10;
+			int16_t sxx = offset.x - cxx * 3;
 			uint8_t c = 0;
 			uint8_t edge = 0;
 		
-			for (uint8_t x = 0; x < width; x++) {
+			for (uint8_t x = 0; x < window.width; x++) {
 		
 				if (cxx >= 0 && cxx < Constants::MazeWidth) {
 
@@ -728,26 +732,26 @@ void drawMap(int16_t renderXPos, int16_t renderYPos, uint8_t width, uint8_t heig
 	for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
 
 		Ghost &g = game.ghosts[i];
-		int16_t gwx = g.x();   // no wrap: a ghost across the side tunnel isn't shown on the near side
-		int16_t gx = (((int32_t)gwx * 3) >> 8) - ox;
-		int16_t gy = (((int32_t)g.y() * 3) >> 8) - oy;
+		Point pos = g.position();   // no wrap: a ghost across the side tunnel isn't shown on the near side
+		int16_t ghostX = (((int32_t)pos.x * 3) >> 8) - offset.x;   // in the window
+		int16_t ghostY = (((int32_t)pos.y * 3) >> 8) - offset.y;
 
 		if (g.fright) {
 		
 			if (blink) {
-				mapPix(renderXPos, renderYPos, width, height, gx, gy);
+				mapPix(window, ghostX, ghostY);
 			}
 		
 		}
 		else {
 		
 			// tiny ghost: domed top, body, ragged hem
-			mapPix(renderXPos, renderYPos, width, height, gx, gy - 1);
-			mapPix(renderXPos, renderYPos, width, height, gx - 1, gy);
-			mapPix(renderXPos, renderYPos, width, height, gx, gy);
-			mapPix(renderXPos, renderYPos, width, height, gx + 1, gy);
-			mapPix(renderXPos, renderYPos, width, height, gx - 1, gy + 1);
-			mapPix(renderXPos, renderYPos, width, height, gx + 1, gy + 1);
+			mapPix(window, ghostX, ghostY - 1);
+			mapPix(window, ghostX - 1, ghostY);
+			mapPix(window, ghostX, ghostY);
+			mapPix(window, ghostX + 1, ghostY);
+			mapPix(window, ghostX - 1, ghostY + 1);
+			mapPix(window, ghostX + 1, ghostY + 1);
 		
 		}
 	
@@ -755,10 +759,10 @@ void drawMap(int16_t renderXPos, int16_t renderYPos, uint8_t width, uint8_t heig
 
 	// Draw player: an arrow pointing the way you're facing ..
 
-	int16_t mx = (((int32_t)game.player.x * 3) >> 8) - ox;
-	int16_t my = (((int32_t)game.player.y * 3) >> 8) - oy;
+	int16_t playerX = (((int32_t)game.player.x * 3) >> 8) - offset.x;   // in the window
+	int16_t playerY = (((int32_t)game.player.y * 3) >> 8) - offset.y;
 	uint8_t frame = (uint8_t)(game.player.angle + 16) >> 5;
-	Sprites::drawExternalMask(renderXPos + mx - 2, renderYPos + my - 2, Images::Arrows, Images::Arrows_Mask, frame, frame);  
+	Sprites::drawExternalMask(window.x + playerX - 2, window.y + playerY - 2, Images::Arrows, Images::Arrows_Mask, frame, frame);  
 
 }
 
@@ -781,9 +785,8 @@ void drawHud() {
 	arduboy.fillRect(Constants::WidthOf3DView - 1, 0, 129 - Constants::WidthOf3DView, 64, BLACK);   // incl. a black gap column before the divider
 	arduboy.drawFastVLine(Constants::WidthOf3DView, 0, 64, WHITE);
 	// local map: 30x30 px window = 10x10 cells around the player
-	int16_t ox = (((int32_t)game.player.x * 3) >> 8) - 15;
-	int16_t oy = (((int32_t)game.player.y * 3) >> 8) - 15;
-	drawMap(98, 0, 30, 30, ox, oy);
+	Point offset((((int32_t)game.player.x * 3) >> 8) - 15, (((int32_t)game.player.y * 3) >> 8) - 15);
+	drawMap(Rect(98, 0, 30, 30), offset);
 	arduboy.drawFastHLine(Constants::WidthOf3DView, 31, 128 - Constants::WidthOf3DView, WHITE);
 
 	font4x6.setCursor(100, 34);   // 25px wide: centred in the 98..127 HUD

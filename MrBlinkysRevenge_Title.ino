@@ -1,6 +1,6 @@
 #include "src/utils/Arduboy2Ext.h"
-void title() {
 
+void title() {
 
 	// Slow spin demo behind the title, from the junction at (4,13) ..
 

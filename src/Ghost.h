@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <Arduboy2.h>   // Point
 #include "Maze.h"
 
 enum class GhostStates : uint8_t {
@@ -25,8 +26,10 @@ class Ghost {
 
 		// World position in 8.8 fixed-point cells (x may be just outside the maze while passing through the side tunnel) ..
 
-		int16_t x() const { return this->cx * 256 + 128 + DX[this->dir] * (int16_t)this->prog; }
-		int16_t y() const { return this->cy * 256 + 128 + DY[this->dir] * (int16_t)this->prog; }
+		Point position() const {
+			return Point(this->cx * 256 + 128 + DX[this->dir] * (int16_t)this->prog,
+			             this->cy * 256 + 128 + DY[this->dir] * (int16_t)this->prog);
+		}
 
 
 		// Movement speed in 1/256 cell per frame ..

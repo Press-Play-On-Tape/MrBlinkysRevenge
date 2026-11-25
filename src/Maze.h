@@ -48,7 +48,7 @@ class Maze {
 
 	public:
 	
-		uint8_t cells[Constants::MazeHeight][Constants::MazeWidth];   // CellWall / CellPellet / CellPower / CellInner flags
+		uint8_t cells[Constants::MazeHeight][Constants::MazeWidth];   // CellWall / CellPellet / CellPower flags
 		uint16_t pelletsLeft;    // pellets + power orbs still to eat
 
 
@@ -146,8 +146,6 @@ class Maze {
 				}
 
 			}
-
-			this->markInner();
 
 		}
 
@@ -569,36 +567,4 @@ class Maze {
 
 		}
 
-
-		// flag walls with no open neighbour so the map can skip them ..
-
-		void markInner() {
-
-			for (int8_t y = 0; y < Constants::MazeHeight; y++) {
-
-				for (int8_t x = 0; x < Constants::MazeWidth; x++) {
-
-					if (!(this->cells[y][x] & Constants::CellWall)) {
-						continue;
-					}
-
-					bool inner = true;
-
-					for (int8_t j = -1; j <= 1; j++) {
-						for (int8_t i = -1; i <= 1; i++) {
-							if (this->cellOpen(x + i, y + j)) {
-								inner = false;
-							}
-						}
-					}
-
-					if (inner) {
-						this->cells[y][x] |= Constants::CellInner;
-					}
-
-				}
-
-			}
-
-		}
 };
