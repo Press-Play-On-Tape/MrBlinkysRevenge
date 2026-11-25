@@ -348,7 +348,13 @@ void drawPellets() {
 				if (f < 0) 								{ f = 0; }
 				if (f >= Constants::PowerFrames) 		{ f = Constants::PowerFrames - 1; }
 
-				Sprites::drawExternalMask(sx - 8, sy - 8, Images::Power,  Images::Power_Mask, f, f);
+				if (f < Constants::PowerLargeFrom) {
+					Sprites::drawExternalMask(sx - 8, sy - 8, Images::Power, Images::Power_Mask, f, f);
+				}
+				else {   // a frame 2px bigger, so the border fits: centred 1px further right and down
+					f -= Constants::PowerLargeFrom;
+					Sprites::drawExternalMask(sx - 9, sy - 9, Images::PowerLarge, Images::PowerLarge_Mask, f, f);
+				}
 
 			}
 			else {
@@ -358,7 +364,13 @@ void drawPellets() {
 				if (f < 0) 								{ f = 0;}
 				if (f >= Constants::PelletFrames) 		{ f = Constants::PelletFrames - 1; }
 
-				Sprites::drawExternalMask(sx - 4, sy - 4,  Images::Pellet,  Images::Pellet_Mask, f, f);
+				if (f < Constants::PelletLargeFrom) {
+					Sprites::drawExternalMask(sx - 4, sy - 4, Images::Pellet, Images::Pellet_Mask, f, f);
+				}
+				else {   // a frame 2px bigger, so the border fits: centred 1px further right and down
+					f -= Constants::PelletLargeFrom;
+					Sprites::drawExternalMask(sx - 5, sy - 5, Images::PelletLarge, Images::PelletLarge_Mask, f, f);
+				}
 
 			}
 

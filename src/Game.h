@@ -5,6 +5,7 @@
 #include <EEPROM.h>
 #include "Enums.h"
 #include "Ghost.h"
+#include "HighScore.h"
 #include "Maze.h"
 #include "Player.h"
 

@@ -2,7 +2,7 @@
 
 #define DEBUG_CLEAR_LEVEL 0 // testing: hold A and press B during play to complete the level (set to 0 for release)
 #define DEBUG_END_GAME 0    // testing: B during play ends the game and goes to the high scores (replaces the B map; set to 0 for release)
-#define DEBUG_ONE_LIFE 1    // testing: start each game with 1 life instead of 3 (set to 0 for release)
+#define DEBUG_ONE_LIFE 0    // testing: start each game with 1 life instead of 3 (set to 0 for release)
 
 enum class GameState : uint8_t {
 	SplashScreen,
@@ -41,8 +41,10 @@ namespace Constants {
 
 	// Sprite frame counts (Images::Pellet / Images::Power) ..
 
-	constexpr uint8_t  PelletFrames = 8;   			// Diameters 1..8, 8x8 frames
-	constexpr uint8_t  PowerFrames = 8;   			// Diameters 2..16 step 2, 16x16 frames
+	constexpr uint8_t  PelletFrames = 8;   			// Diameters 1..8: 1..6 in Images::Pellet (8x8), 7..8 in Images::PelletLarge (10x10)
+	constexpr uint8_t  PowerFrames = 8;   			// Diameters 2..16 step 2: 2..14 in Images::Power (16x16), 16 in Images::PowerLarge (18x18)
+	constexpr uint8_t  PelletLargeFrom = 6;   		// first frame drawn from Images::PelletLarge
+	constexpr uint8_t  PowerLargeFrom = 7;   		// first frame drawn from Images::PowerLarge
 
 	constexpr uint8_t  DyingFramesCount = 50;   
 	const uint8_t DeathSpin[DyingFramesCount] PROGMEM = {
@@ -70,13 +72,4 @@ namespace Constants {
 	// smooth 0..13 noise used to roughen rock walls
 	const uint8_t RockWall_Noise[16] PROGMEM = { 3, 9, 5, 12, 7, 2, 10, 6, 13, 4, 8, 11, 1, 6, 9, 4 };
 
-};
-
-
-
-
-
-struct HighScore {
-	char initials[3];
-	uint16_t score;
 };
