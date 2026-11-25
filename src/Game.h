@@ -75,6 +75,12 @@ class Game {
 			this->scatter = true;
 		}
 
+		// How long a power orb's fright lasts on this level, in frames ..
+
+		uint16_t powerDuration() const {
+			return this->level > 7 ? 80 : 240 - (this->level - 1) * 25;
+		}
+
 		void loadLevel() {
 
 			this->wallStyle = this->level ? (this->level - 1) % 3 : STYLE_SMOOTH;   // smooth, brick, rock, repeat

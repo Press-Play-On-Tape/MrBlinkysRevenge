@@ -804,6 +804,17 @@ void drawHud() {
 		arduboy.drawPixel(cx + 1, cy, BLACK);
 	}
 
+	// power left after a power orb: a bar under the lives, lined up with the score
+	// (x 100..123), emptying as the fright wears off and gone once it ends. The fill
+	// sits inside a 1px black gap, and blinks with the ghosts when they're about to recover.
+	if (game.powerTimer) {
+		arduboy.drawRect(100, 54, 24, 8, WHITE);
+		uint8_t fill = game.powerTimer * 19 / game.powerDuration() + 1;   // 1..20: inside the gap when full (fits 16 bits: 240 * 19)
+		if (game.powerTimer >= 60 || !(arduboy.frameCount & 4)) {      // off on the frames the ghosts flash off
+			arduboy.fillRect(102, 56, fill, 4, WHITE);
+		}
+	}
+
 }
 
 void renderView() {

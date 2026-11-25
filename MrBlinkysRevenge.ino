@@ -208,8 +208,7 @@ void updatePlayer() {
 		cell &= ~Constants::CellPower;
 		game.score += 5;
 		game.maze.pelletsLeft--;
-		uint16_t t = 240 - (game.level - 1) * 25;
-		game.powerTimer = (game.level > 7) ? 80 : t;
+		game.powerTimer = game.powerDuration();
 		chain = 0;
 
 		for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
