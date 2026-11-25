@@ -593,7 +593,7 @@ void drawGhosts() {
 	uint8_t n = 0;
 
 
-	// Build an array of ghost ithat need to be rendered ..
+	// Build an array of ghosts that need to be rendered ..
 
 	for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
 
@@ -620,6 +620,7 @@ void drawGhosts() {
 	// Render far to near so forward ones overlap background ones ..
 
 	for (uint8_t k = 0; k < n; k++) {
+
 		uint8_t i = order[k];
 		// moving away from the player (its heading points along the line of sight)
 		Ghost &g = game.ghosts[i];
@@ -630,7 +631,9 @@ void drawGhosts() {
 		if (game.gameState == GameState::Dying && i == caughtBy) {
 			away = false;   // the ghost that caught you turns to look at you
 		}
+		
 		drawGhost(i, gsx[i], gd[i], gsz[i], away);
+
 	}
 
 }

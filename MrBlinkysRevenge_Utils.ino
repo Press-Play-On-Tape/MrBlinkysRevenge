@@ -50,7 +50,9 @@ uint8_t angleTo(int16_t dx, int16_t dy) {
 void sfx(uint16_t hz, uint8_t dur) {
 
 	if (arduboy.audio.enabled()) {
-		beep.tone(BeepPin1::freq(hz), dur);
+		// BeepPin1::freq() done in whole numbers: given a variable, freq() pulls in
+		// ~750 bytes of floating point maths ..
+		beep.tone((F_CPU / 16 + hz / 2) / hz - 1, dur);
 	}
 	
 }

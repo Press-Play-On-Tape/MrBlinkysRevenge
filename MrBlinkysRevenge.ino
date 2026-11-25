@@ -163,25 +163,64 @@ void updatePlayer() {
 
 	const int16_t SPD = 22;
 	bool strafe = arduboy.pressed(A_BUTTON);
-	int16_t fx = (icos(game.player.angle) * SPD) >> 8;
-	int16_t fy = (isin(game.player.angle) * SPD) >> 8;
 
-	if (arduboy.pressed(LEFT_BUTTON)) {
-		if (strafe) {
+	// move along the way being turned to, so a turn into a side corridor takes at once ..
+
+	int16_t fx = (icos(game.player.targetAngle) * SPD) >> 8;
+	int16_t fy = (isin(game.player.targetAngle) * SPD) >> 8;
+
+	if (strafe) {
+
+		if (arduboy.pressed(LEFT_BUTTON)) {
 			tryMove(fy, -fx);
 		}
-		else {
-			game.player.angle -= 5;
-		}
-	}
 
-	if (arduboy.pressed(RIGHT_BUTTON)) {
-		if (strafe) {
+		if (arduboy.pressed(RIGHT_BUTTON)) {
 			tryMove(-fy, fx);
 		}
-		else {
-			game.player.angle += 5;
+
+	}
+	else {
+
+		// each press turns a quarter turn. Running forward, the turn waits (while the
+		// button is held) until there's an opening to turn into ..
+
+		if (arduboy.justPressed(LEFT_BUTTON)) {
+			game.player.waitingTurn = -64;
 		}
+
+		if (arduboy.justPressed(RIGHT_BUTTON)) {
+			game.player.waitingTurn = 64;
+		}
+
+		if (game.player.waitingTurn) {
+
+			bool held = arduboy.pressed(game.player.waitingTurn < 0 ? LEFT_BUTTON : RIGHT_BUTTON);
+			uint8_t newDir = (uint8_t)(game.player.targetAngle + game.player.waitingTurn) >> 6;
+			int8_t cx = game.player.x >> 8;
+			int8_t cy = game.player.y >> 8;
+
+			if (!held) {
+				game.player.waitingTurn = 0;
+			}
+			else if (!arduboy.pressed(UP_BUTTON) || game.maze.cellOpen(cx + DX[newDir], cy + DY[newDir])) {
+				game.player.targetAngle += game.player.waitingTurn;
+				game.player.waitingTurn = 0;
+			}
+
+		}
+
+	}
+
+	// .. which the view swings round to over a few frames
+
+	int8_t turnLeft = game.player.targetAngle - game.player.angle;
+
+	if (turnLeft > 0) {
+		game.player.angle += Constants::TurnSpeed;
+	}
+	else if (turnLeft < 0) {
+		game.player.angle -= Constants::TurnSpeed;
 	}
 
 	if (arduboy.pressed(UP_BUTTON)) {

@@ -51,6 +51,8 @@ class Game {
 					this->player.angle = d * 64;
 				}
 			}
+			this->player.targetAngle = this->player.angle;
+			this->player.waitingTurn = 0;
 			uint16_t delay = 60 - (this->level > 5 ? 50 : this->level * 10);
 			for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
 				Ghost &g = this->ghosts[i];
