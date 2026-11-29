@@ -34,12 +34,14 @@ uint8_t caughtBy;       // the ghost that caught you: it turns to face you while
 void setup() {
 
 	arduboy.boot();
+	arduboy.audio.begin();   // boot() skips this: sound on or off as set in the Arduboy's system settings
 	arduboy.setFrameRate(30);
 	arduboy.initRandomSeed();
 	beep.begin();
 
 	if (EEPROM.read(Constants::EEPROM_Address) == Constants::EEPROM_Magic) {
 		EEPROM.get(Constants::EEPROM_Address + 1, game.highScores);
+		EEPROM.get(Constants::EEPROM_Address + 1 + sizeof(game.highScores), game.showArrows);
 	}
 	else {
 		for (uint8_t i = 0; i < Constants::NumberHighScores; i++) {
@@ -429,6 +431,9 @@ void loop() {
 
 			updatePlay();
 			renderView();
+			if (game.showArrows) {
+				drawGhostWarnings();
+			}
 
 			if (game.powerBurst) {
 				drawPowerBurst();

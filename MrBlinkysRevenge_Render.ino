@@ -803,7 +803,7 @@ void drawHud() {
 	arduboy.fillRect(Constants::WidthOf3DView - 1, 0, 129 - Constants::WidthOf3DView, 64, BLACK);   // incl. a black gap column before the divider
 	arduboy.drawFastVLine(Constants::WidthOf3DView, 0, 64, WHITE);
 	// local map: 30x30 px window = 10x10 cells around the player
-	Point offset((((int32_t)game.player.x * 3) >> 8) - 15, (((int32_t)game.player.y * 3) >> 8) - 15);
+	Point offset(((game.player.x * 3) >> 8) - 15, ((game.player.y * 3) >> 8) - 15);   // fits 16 bits: the maze is under 22 cells
 	drawMap(Rect(98, 0, 30, 30), offset);
 	arduboy.drawFastHLine(Constants::WidthOf3DView, 31, 128 - Constants::WidthOf3DView, WHITE);
 
@@ -835,23 +835,84 @@ void drawHud() {
 
 }
 
+
 // Eating a power orb: the 3D view flashes white for 2 frames, then 16 sparks
 // fly out from the middle, each a 2x2 dot with a black edge so it shows against the walls ..
 
 void drawPowerBurst() {
 
 	if (game.powerBurst > Constants::PowerBurstFrames - 2) {
-		arduboy.fillRect(0, 0, viewW, HEIGHT, WHITE);
+		arduboy.fillRect(0, 0, Constants::WidthOf3DView, HEIGHT, WHITE);
 		return;
 	}
 
 	uint8_t r = (Constants::PowerBurstFrames - 1 - game.powerBurst) * 6;   // 6 .. 60, past the view's corners
 
 	for (uint8_t a = 0; a < 16; a++) {
-		int16_t x = viewW / 2 + ((icos(a * 16) * r) >> 8);
+		int16_t x = Constants::WidthOf3DView / 2 + ((icos(a * 16) * r) >> 8);
 		int16_t y = 32 + ((isin(a * 16) * r) >> 8);
 		arduboy.fillRect(x - 2, y - 2, 4, 4, BLACK);
 		arduboy.fillRect(x - 1, y - 1, 2, 2, WHITE);
+	}
+
+}
+
+
+// Warning arrows for ghosts close by but out of sight: on the left or right edge
+// of the view, or at the bottom for one behind you. They blink while the ghost is
+// a few cells off, and stay lit once it's close. Frightened ghosts don't count ..
+
+void drawGhostWarnings() {
+
+	uint8_t sides = 0;   // bit 0 left, bit 1 right, bit 2 behind
+
+	for (uint8_t i = 0; i < Constants::NumberGhosts; i++) {
+
+		Ghost &g = game.ghosts[i];
+
+		if (g.fright || g.state == GhostStates::Wait) {
+			continue;
+		}
+
+		Point pos = g.position();
+		int16_t dx = Maze::wrapDX(pos.x - game.player.x);
+		int16_t dy = pos.y - game.player.y;
+		uint16_t far = abs(dx) + abs(dy);   // cells across plus cells down
+
+		if (far >= Constants::GhostWarning_Range * 256) {
+			continue;
+		}
+
+		if (far >= Constants::GhostWarning_Solid * 256 && (arduboy.frameCount & 8)) {
+			continue;   // blinking off
+		}
+
+		int8_t rel = angleTo(dx >> 3, dy >> 3) - game.player.angle;   // + is to the right
+
+		if (rel > 96 || rel < -96) {
+			sides |= 4;   // within 45 degrees of straight behind
+		}
+		else if (rel < -24) {
+			sides |= 1;   // outside the view (it's about 34 degrees either side)
+		}
+		else if (rel > 24) {
+			sides |= 2;
+		}
+
+	}
+
+	// Each arrow sits one pixel in from the edge of the view ..
+
+	if (sides & 1) {
+		Sprites::drawExternalMask(1, 25, Images::WarningSide, Images::WarningSide_Mask, 0, 0);
+	}
+
+	if (sides & 2) {
+		Sprites::drawExternalMask(Constants::WidthOf3DView - 8, 25, Images::WarningSide, Images::WarningSide_Mask, 1, 1);
+	}
+
+	if (sides & 4) {
+		Sprites::drawExternalMask(41, 56, Images::WarningBehind, Images::WarningBehind_Mask, 0, 0);
 	}
 
 }

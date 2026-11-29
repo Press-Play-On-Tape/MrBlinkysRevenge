@@ -24,6 +24,8 @@ enum {
 namespace Constants {
 
 	constexpr uint8_t TurnSpeed = 8;   // angle turned per frame towards the next quarter turn (must divide 64)
+	constexpr uint8_t GhostWarning_Range = 4;   // cells: a ghost this close, but out of sight, shows a warning arrow ..
+	constexpr uint8_t GhostWarning_Solid = 2;   // .. which blinks, until it's this close
 
 	constexpr uint16_t EEPROM_Address = EEPROM_STORAGE_SPACE_START + 420;
 	constexpr uint8_t  EEPROM_Magic = 0x7D  ;

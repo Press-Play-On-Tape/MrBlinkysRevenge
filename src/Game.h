@@ -18,6 +18,7 @@ class Game {
 		uint8_t level;
 		uint8_t wallStyle;
 		HighScore highScores[Constants::NumberHighScores];   // best first; saved in EEPROM after Constants::EEPROM_Magic
+		bool showArrows = true;   // warning arrows for ghosts close by but out of sight; saved in EEPROM after the high scores
 
 		Ghost ghosts[Constants::NumberGhosts];
 		Player player;
@@ -113,6 +114,7 @@ class Game {
 
 			EEPROM.update(Constants::EEPROM_Address, Constants::EEPROM_Magic);
 			EEPROM.put(Constants::EEPROM_Address + 1, this->highScores);
+			EEPROM.put(Constants::EEPROM_Address + 1 + sizeof(this->highScores), this->showArrows);
 
 		}
 
